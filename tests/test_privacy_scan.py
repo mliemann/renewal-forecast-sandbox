@@ -186,3 +186,17 @@ def test_term_in_commit_message_is_caught_even_with_noreply_identity(repo, terms
     code, out = scan(repo, "--history", "--require-terms", terms=terms)
     assert code == 1
     assert "personal term" in out
+
+
+def test_github_merge_commit_identity_is_allowed(repo, terms):
+    _commit_as(repo, "GitHub", "noreply" + "@" + "github.com", "Merge abc into def")
+    code, out = scan(repo, "--history", "--require-terms", terms=terms)
+    assert code == 0, out
+
+
+def test_lookalike_domains_are_not_allowed(repo, terms):
+    for value in ("pat" + "@" + "evilexample.com", "x" + "@" + "notnoreply.github.com.io"):
+        (repo / "f.txt").write_text(value + "\n", encoding="utf-8")
+        git(repo, "add", "f.txt")
+        code, out = scan(repo, "--staged", terms=terms)
+        assert code == 1 and "email" in out

@@ -34,14 +34,28 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+# Domains whose addresses are never personal (no-reply and documentation domains).
 ALLOWED_EMAIL_DOMAINS = (
     "users.noreply.github.com",
-    "noreply.github.com",
-    "noreply@anthropic.com",
     "example.com",
     "example.org",
     "example.net",
 )
+# Exact public system addresses: commit trailers and GitHub's own merge commits.
+ALLOWED_EMAIL_ADDRESSES = (
+    "noreply@anthropic.com",
+    "noreply@github.com",
+)
+
+
+def email_allowed(email: str) -> bool:
+    email = email.lower()
+    if email in ALLOWED_EMAIL_ADDRESSES:
+        return True
+    domain = email.rpartition("@")[2]
+    return any(domain == d or domain.endswith("." + d) for d in ALLOWED_EMAIL_DOMAINS)
+
+
 ALLOWED_HOME_NAMES = {
     "<name>",
     "<user>",
@@ -164,8 +178,7 @@ def scan_text(text: str, where: str, term_re: re.Pattern[str] | None) -> list[Fi
     where = safe_label(where, term_re)
     for lineno, line in enumerate(text.splitlines(), start=1):
         for m in EMAIL_RE.finditer(line):
-            email = m.group(0).lower()
-            if not any(email.endswith(d) for d in ALLOWED_EMAIL_DOMAINS):
+            if not email_allowed(m.group(0)):
                 findings.append(Finding(where, lineno, "email", mask(m.group(0))))
         for m in IPV4_RE.finditer(line):
             octets = tuple(int(g) for g in m.groups())
