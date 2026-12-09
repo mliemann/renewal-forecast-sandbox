@@ -162,11 +162,19 @@ masked).
 
 CI (`.github/workflows/ci.yml`) runs the same check on three operating systems
 for every pull request and every push to `main`: Linux and Windows on
-GitHub-hosted runners with Python 3.10 and 3.13, and macOS on a self-hosted
-runner with its own Python in a fresh virtual environment. Each job runs ruff,
+GitHub-hosted runners with Python 3.10 and 3.13, and macOS with the runner's
+own Python in a fresh virtual environment. Each job runs ruff,
 pytest, rebuilds the seed-42 demo and checks it matches `docs/index.html`, and
 runs the privacy scan in pattern-only mode (the personal terms list stays on the
 owner's machine). The self-hosted job never runs for pull requests from forks.
+
+Where jobs run is set by the repository variable `CI_RUNNERS`
+(Settings > Secrets and variables > Actions > Variables):
+
+| `CI_RUNNERS` | macOS job | Linux and Windows jobs |
+|---|---|---|
+| unset (private repos) | self-hosted runner labelled `mini-macos` | GitHub-hosted for now; self-hosted `4070-linux` / `4070-windows` once those runners are live |
+| `hosted` (public repos) | GitHub-hosted `macos-latest` | GitHub-hosted |
 
 ## Privacy guard
 

@@ -19,8 +19,10 @@ defaults:
 jobs:
   hosted:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
-    # Linux and Windows run on GitHub-hosted runners for now. They switch to the
-    # self-hosted labels 4070-linux and 4070-windows once those runners are live.
+    # Linux and Windows run on GitHub-hosted runners for now. When the repo
+    # variable CI_RUNNERS is unset and the self-hosted runners are live, they move
+    # to the labels 4070-linux and 4070-windows; with CI_RUNNERS=hosted (public
+    # repos) they stay on GitHub-hosted runners.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -44,11 +46,16 @@ jobs:
       - name: Check
         run: bash .github/ci-check.sh
 
-  macos-mini:
-    name: macOS (self-hosted mini) / runner Python
-    # Self-hosted: never run code from forks. No secrets, no pull_request_target.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, mini-macos]
+  macos:
+    name: macOS (${{ vars.CI_RUNNERS == 'hosted' && 'hosted' || 'self-hosted mini' }}) / runner Python
+    # Repo variable CI_RUNNERS=hosted (public repos): GitHub-hosted macos-latest.
+    # Unset (private repos): the self-hosted mini, which never runs code from
+    # forks. No secrets, no pull_request_target.
+    if: >-
+      vars.CI_RUNNERS == 'hosted' ||
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.CI_RUNNERS == 'hosted' && 'macos-latest' || fromJSON('["self-hosted","mini-macos"]') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
