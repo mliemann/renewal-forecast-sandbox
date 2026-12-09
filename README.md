@@ -1,5 +1,7 @@
 # Renewal forecast sandbox
 
+[![CI](https://github.com/public-builds-lab/renewal-forecast-sandbox/actions/workflows/ci.yml/badge.svg)](https://github.com/public-builds-lab/renewal-forecast-sandbox/actions/workflows/ci.yml)
+
 Forecast gross and net revenue retention (GRR, NRR) from upcoming renewals, then
 hold every forecast to account against what actually happened. Runs end to end on
 a synthetic book of accounts, so anyone can reproduce every number here.
@@ -157,6 +159,14 @@ above 100%, NRR at least GRR), the no-lookahead guarantees, the CLI end to end,
 the generated page (self-contained, every quarter present, no outside URLs), and
 the privacy scanner (each kind of personal value planted at run time, caught and
 masked).
+
+CI (`.github/workflows/ci.yml`) runs the same check on three operating systems
+for every pull request and every push to `main`: Linux and Windows on
+GitHub-hosted runners with Python 3.10 and 3.13, and macOS on a self-hosted
+runner with its own Python in a fresh virtual environment. Each job runs ruff,
+pytest, rebuilds the seed-42 demo and checks it matches `docs/index.html`, and
+runs the privacy scan in pattern-only mode (the personal terms list stays on the
+owner's machine). The self-hosted job never runs for pull requests from forks.
 
 ## Privacy guard
 
