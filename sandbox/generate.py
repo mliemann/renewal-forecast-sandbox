@@ -6,21 +6,37 @@ so the data never has to be committed: commit the seed, regenerate the data.
 The book
 --------
 * ``n_accounts`` fictional accounts ("Account 0001", ...) in three generic
-  segments: SMB, Mid-Market, Enterprise.
-* Eight quarters (1..8). Each account renews once a year: first in a random
-  quarter 1-4, then again four quarters later if it did not churn.
+  segments: SMB, Mid-Market, Enterprise (55% / 30% / 15% of accounts).
+* Eight calendar quarters, 2025-Q1 to 2026-Q4. Each account renews once a
+  year: first in a random quarter of 2025, then again four quarters later if
+  it did not churn. New accounts won during 2025 renew for the first time in
+  2026, so each quarter's renewal cohort stays about the same size.
 * Each renewal row carries the signals a team would have *before* the renewal
   (health 0-100, usage trend -1..1, support tickets per month) and the actual
-  outcome *after* it: churn, contraction, flat or expansion, with amounts.
+  outcome *after* it: churn (the whole ARR), contraction (10-35% of ARR), flat,
+  or expansion (15-45% of ARR; 20-50% for Enterprise).
+
+Synthetic assumptions
+---------------------
+Chosen to look like a plausible B2B book, not like any real one:
+
+=========== ============== ============ ============
+Segment     ARR range      GRR target   NRR target
+=========== ============== ============ ============
+SMB         5k-30k         ~82-88%      ~90-100%
+Mid-Market  30k-150k       ~88-93%      ~98-108%
+Enterprise  150k-1M        ~92-97%      ~105-115%
+Blended                    ~88-94%      ~100-110%
+=========== ============== ============ ============
 
 How outcomes are drawn
 ----------------------
 Each account has a hidden "true risk" that the observable signals only see
-through noise. Every quarter also gets:
+through noise. Every quarter also gets a small:
 
-* a **cohort drift** that moves both true risk and the observed health score
+* **cohort drift** that moves both true risk and the observed health score
   (a forecast that reads health can see it), and
-* a **market shock** that moves true risk only (no forecast can see it).
+* **market shock** that moves true risk only (no forecast can see it).
 
 Outcome probabilities come from a softmax over churn / contraction / flat /
 expansion scores driven by true risk and segment. So health predicts outcomes,
@@ -35,14 +51,32 @@ from dataclasses import asdict, dataclass, fields
 
 SEGMENTS = ("SMB", "Mid-Market", "Enterprise")
 SEGMENT_MIX = (0.55, 0.30, 0.15)
-# Median starting ARR and spread (lognormal) per segment. Synthetic, round numbers.
-SEGMENT_ARR = {"SMB": (9_000, 0.5), "Mid-Market": (45_000, 0.45), "Enterprise": (160_000, 0.5)}
-# Segment effects on the outcome scores: (churn shift, expansion shift).
-SEGMENT_EFFECT = {"SMB": (0.5, -0.2), "Mid-Market": (0.0, 0.0), "Enterprise": (-0.6, 0.3)}
+# Starting ARR per segment: lognormal (median, spread), clamped to a range. Synthetic.
+SEGMENT_ARR = {
+    "SMB": (12_000, 0.45, 5_000, 30_000),
+    "Mid-Market": (65_000, 0.40, 30_000, 150_000),
+    "Enterprise": (320_000, 0.45, 150_000, 1_000_000),
+}
+# Base log-odds against "flat" at average risk: (churn, contraction, expansion).
+SEGMENT_BASE = {
+    "SMB": (-1.75, -1.60, -0.70),
+    "Mid-Market": (-2.45, -1.60, -0.40),
+    "Enterprise": (-3.40, -1.70, -0.15),
+}
+# Share of ARR moved by a contraction / an expansion: uniform (low, high).
+CONTRACTION_PCT = (0.10, 0.35)
+EXPANSION_PCT = {"SMB": (0.15, 0.45), "Mid-Market": (0.15, 0.45), "Enterprise": (0.20, 0.50)}
+NEW_LOGO_RATE = 0.10  # new accounts per 2026 quarter, as a share of a 2025 cohort
 OUTCOMES = ("churn", "contraction", "flat", "expansion")
 N_QUARTERS = 8
+FIRST_YEAR = 2025
 DEFAULT_SEED = 42
-DEFAULT_ACCOUNTS = 500
+DEFAULT_ACCOUNTS = 1000
+
+
+def quarter_label(quarter: int) -> str:
+    """Quarter index 1..8 as a calendar quarter: 1 -> "2025-Q1", 8 -> "2026-Q4"."""
+    return f"{FIRST_YEAR + (quarter - 1) // 4}-Q{(quarter - 1) % 4 + 1}"
 
 
 @dataclass(frozen=True)
@@ -87,33 +121,44 @@ def _softmax_draw(rng: random.Random, scores: dict[str, float]) -> str:
 
 def outcome_scores(true_risk: float, segment: str) -> dict[str, float]:
     """Unnormalised log-odds of each outcome. Higher risk means worse outcomes."""
-    churn_shift, expand_shift = SEGMENT_EFFECT[segment]
+    churn, contraction, expansion = SEGMENT_BASE[segment]
     return {
-        "churn": -2.4 + churn_shift + 1.1 * true_risk,
-        "contraction": -1.7 + 0.5 * true_risk,
+        "churn": churn + 0.9 * true_risk,
+        "contraction": contraction + 0.4 * true_risk,
         "flat": 0.0,
-        "expansion": -1.1 + expand_shift - 0.7 * true_risk,
+        "expansion": expansion - 0.6 * true_risk,
     }
+
+
+def _start_arr(rng: random.Random, segment: str) -> int:
+    median, spread, low, high = SEGMENT_ARR[segment]
+    arr = _clamp(rng.lognormvariate(math.log(median), spread), low, high)
+    return int(round(arr / 500) * 500)
 
 
 def generate(seed: int = DEFAULT_SEED, n_accounts: int = DEFAULT_ACCOUNTS) -> list[Renewal]:
     """Return the renewal book for ``seed``, sorted by quarter then account."""
     rng = random.Random(seed)
-    drift = [rng.gauss(0.0, 0.45) for _ in range(N_QUARTERS + 1)]  # visible in health
-    shock = [rng.gauss(0.0, 0.25) for _ in range(N_QUARTERS + 1)]  # invisible to health
+    drift = [rng.gauss(0.0, 0.15) for _ in range(N_QUARTERS + 1)]  # visible in health
+    shock = [rng.gauss(0.0, 0.10) for _ in range(N_QUARTERS + 1)]  # invisible to health
+
+    # (segment, ARR, risk, first renewal quarter) for the 2025 book and 2025's new logos.
+    accounts = []
+    for _ in range(n_accounts):
+        segment = rng.choices(SEGMENTS, weights=SEGMENT_MIX)[0]
+        accounts.append((segment, _start_arr(rng, segment), rng.gauss(0.0, 1.0), rng.randint(1, 4)))
+    for quarter in range(5, N_QUARTERS + 1):
+        for _ in range(round(n_accounts / 4 * NEW_LOGO_RATE)):
+            segment = rng.choices(SEGMENTS, weights=SEGMENT_MIX)[0]
+            accounts.append((segment, _start_arr(rng, segment), rng.gauss(0.2, 1.0), quarter))
 
     rows: list[Renewal] = []
-    for i in range(1, n_accounts + 1):
+    for i, (segment, arr, base_risk, quarter) in enumerate(accounts, start=1):
         account_id = f"Account {i:04d}"
-        segment = rng.choices(SEGMENTS, weights=SEGMENT_MIX)[0]
-        median, spread = SEGMENT_ARR[segment]
-        arr = int(round(rng.lognormvariate(math.log(median), spread), -2))
-        base_risk = rng.gauss(0.0, 1.0)
-        quarter = rng.randint(1, 4)
         while quarter <= N_QUARTERS and arr > 0:
             visible_risk = base_risk + drift[quarter]
             true_risk = visible_risk + shock[quarter]
-            health = int(round(_clamp(62 - 14 * visible_risk + rng.gauss(0, 9), 0, 100)))
+            health = int(round(_clamp(65 - 13 * visible_risk + rng.gauss(0, 9), 0, 100)))
             usage = round(_clamp(-0.4 * visible_risk + rng.gauss(0, 0.5), -1, 1), 2)
             support = max(0, int(round(3 + 1.2 * visible_risk + rng.gauss(0, 1.5))))
 
@@ -122,10 +167,9 @@ def generate(seed: int = DEFAULT_SEED, n_accounts: int = DEFAULT_ACCOUNTS) -> li
             if outcome == "churn":
                 churn = arr
             elif outcome == "contraction":
-                contraction = int(round(arr * rng.uniform(0.10, 0.40)))
+                contraction = int(round(arr * rng.uniform(*CONTRACTION_PCT)))
             elif outcome == "expansion":
-                boost = 1.3 if segment == "Enterprise" else 1.0
-                expansion = int(round(arr * rng.uniform(0.05, 0.35) * boost))
+                expansion = int(round(arr * rng.uniform(*EXPANSION_PCT[segment])))
 
             row = Renewal(
                 account_id,
@@ -142,7 +186,7 @@ def generate(seed: int = DEFAULT_SEED, n_accounts: int = DEFAULT_ACCOUNTS) -> li
             )
             rows.append(row)
             arr = row.end_arr
-            base_risk = 0.8 * base_risk + rng.gauss(0, 0.4)  # risk persists, with drift
+            base_risk = 0.8 * base_risk + rng.gauss(0, 0.6)  # risk persists, with drift
             quarter += 4
 
     rows.sort(key=lambda r: (r.quarter, r.account_id))

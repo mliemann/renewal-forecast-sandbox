@@ -37,6 +37,7 @@
   var METHODS = DATA.methods;
   var SEGMENTS = DATA.segments;
   var QUARTERS = DATA.quarters;
+  var QLABEL = DATA.quarter_labels;
 
   function option(sel, value, text) {
     var o = document.createElement('option');
@@ -118,7 +119,7 @@
     }
     el('line', { 'class': 'axis', x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b }, svg);
     QUARTERS.forEach(function (q, i) {
-      el('text', { 'class': 'tick', x: x(i), y: H - m.b + 20, 'text-anchor': 'middle' }, svg).textContent = 'Q' + q;
+      el('text', { 'class': 'tick', x: x(i), y: H - m.b + 20, 'text-anchor': 'middle' }, svg).textContent = QLABEL[i];
     });
 
     if (band) {
@@ -160,7 +161,7 @@
       var parts = [];
       series.forEach(function (s) { parts.push(s.name + ' ' + pct(s.values[i])); });
       if (band) parts.push('band ' + pct(band[i][metric + '_low']) + '–' + pct(band[i][metric + '_high']));
-      $(metric + '-readout').textContent = 'Q' + QUARTERS[i] + ': ' + parts.join('  ·  ');
+      $(metric + '-readout').textContent = QLABEL[i] + ': ' + parts.join('  ·  ');
     }
     QUARTERS.forEach(function (_, i) {
       var half = pw / Math.max(1, QUARTERS.length - 1) / 2;
@@ -200,7 +201,7 @@
       return '<th scope="col">' + s.name + '</th>'; }).join('') +
       (band ? '<th scope="col">P10</th><th scope="col">P90</th>' : '') + '</tr>';
     var body = QUARTERS.map(function (q, i) {
-      return '<tr><th scope="row">Q' + q + '</th>' + series.map(function (s) {
+      return '<tr><th scope="row">' + QLABEL[i] + '</th>' + series.map(function (s) {
         return '<td>' + pct(s.values[i]) + '</td>'; }).join('') +
         (band ? '<td>' + pct(band[i][metric + '_low']) + '</td><td>' + pct(band[i][metric + '_high']) + '</td>' : '') +
         '</tr>';
@@ -239,7 +240,7 @@
       return rows.reduce(function (a, b) { return Math.abs(b.e[key]) < Math.abs(a.e[key]) ? b : a; }).m;
     };
     var bg = best('grrMae'), bn = best('nrrMae');
-    var html = '<table><caption>Walk-forward, Q' + QUARTERS[0] + '–Q' + QUARTERS[QUARTERS.length - 1] +
+    var html = '<table><caption>Walk-forward, ' + QLABEL[0] + ' to ' + QLABEL[QLABEL.length - 1] +
       ', ' + (seg === 'All' ? 'all segments' : seg) + '. Bias is forecast minus actual: positive means too optimistic. ' +
       'Lowest error in each column is marked.</caption><thead><tr><th scope="col">Method</th>' +
       '<th scope="col">GRR MAE</th><th scope="col">GRR bias</th><th scope="col">NRR MAE</th>' +

@@ -13,7 +13,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from sandbox.backtest import BacktestRow, SweepResult
-from sandbox.generate import SEGMENTS, Renewal
+from sandbox.generate import SEGMENTS, Renewal, quarter_label
 from sandbox.metrics import ALL, by_quarter_segment
 
 SITE_DIR = Path(__file__).resolve().parent / "site"
@@ -85,6 +85,7 @@ def page_data(
         "accounts": len({r.account_id for r in rows}),
         "renewals": len(rows),
         "quarters": quarters,
+        "quarter_labels": [quarter_label(q) for q in quarters],
         "segments": segments,
         "methods": methods,
         "labels": {m: LABELS[m] for m in methods},

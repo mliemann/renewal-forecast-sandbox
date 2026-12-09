@@ -13,7 +13,7 @@ matplotlib.use("Agg")  # non-interactive: same output on every OS, no display ne
 import matplotlib.pyplot as plt  # noqa: E402
 
 from sandbox.backtest import BacktestRow, ErrorSummary, SweepResult  # noqa: E402
-from sandbox.generate import FIELDS, Renewal, to_dict  # noqa: E402
+from sandbox.generate import FIELDS, Renewal, quarter_label, to_dict  # noqa: E402
 from sandbox.metrics import ALL, by_quarter  # noqa: E402
 from sandbox.page import write_page  # noqa: E402
 
@@ -131,7 +131,7 @@ def chart(results: Sequence[BacktestRow], metric: str, path: Path, title: str) -
         color=INK,
     )
 
-    ax.set_xticks(quarters, [f"Q{q}" for q in quarters])
+    ax.set_xticks(quarters, [quarter_label(q) for q in quarters])
     ax.set_xlim(quarters[0] - 0.3, quarters[-1] + 1.1)
     ax.set_ylabel(f"{metric.upper()} (%)", color=INK_2, fontsize=9)
     ax.set_title(title, loc="left", color=INK, fontsize=11)
@@ -164,7 +164,7 @@ def markdown(
     for r in rows:
         counts[r.quarter] = counts.get(r.quarter, 0) + 1
     for q, t in by_quarter(rows).items():
-        lines.append(f"| Q{q} | {counts[q]} | {_pct(t.grr)} | {_pct(t.nrr)} |")
+        lines.append(f"| {quarter_label(q)} | {counts[q]} | {_pct(t.grr)} | {_pct(t.nrr)} |")
 
     lines += [
         "",
@@ -215,7 +215,7 @@ def markdown(
     for r in results:
         if r.segment == ALL:
             lines.append(
-                f"| Q{r.quarter} | {LABELS[r.method]} | {_pct(r.forecast_grr)} | "
+                f"| {quarter_label(r.quarter)} | {LABELS[r.method]} | {_pct(r.forecast_grr)} | "
                 f"{_pct(r.actual_grr)} | {_pct(r.forecast_nrr)} | {_pct(r.actual_nrr)} |"
             )
     lines += [
