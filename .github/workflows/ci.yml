@@ -61,18 +61,20 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.13"]
-    env:
-      # Python comes from uv, not actions/setup-python or the runner's system
-      # Python. Interpreters and caches stay inside this job's temp folder, so
-      # nothing is installed globally on the runner.
-      UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/uv-python
-      UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
-      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Python comes from uv, not actions/setup-python or the runner's system
+      # Python. Interpreters and caches stay inside this job's temp folder, so
+      # nothing is installed globally on the runner. (The runner context is not
+      # available in job-level env, so these are set here.)
+      - name: Keep uv's Python and cache in the job temp folder
+        run: |
+          echo "UV_PYTHON_INSTALL_DIR=$RUNNER_TEMP/uv-python" >> "$GITHUB_ENV"
+          echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache" >> "$GITHUB_ENV"
+          echo "UV_PYTHON_PREFERENCE=only-managed" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
