@@ -194,7 +194,7 @@ Where jobs run is set by the repository variable `CI_RUNNERS`
 
 | `CI_RUNNERS` | macOS job | Linux and Windows jobs |
 |---|---|---|
-| unset (private repos) | self-hosted mini, `[self-hosted, macOS, ARM64, mini-macos]` | GitHub-hosted for now; self-hosted `4070-linux` / `4070-windows` once those runners are live |
+| unset (private repos) | self-hosted, `[self-hosted, macOS, ARM64, ci-macos]` | GitHub-hosted for now; self-hosted `ci-linux` / `ci-windows` once the workflow moves to them |
 | `hosted` (public repos) | GitHub-hosted `macos-latest` | GitHub-hosted |
 
 ## Privacy guard

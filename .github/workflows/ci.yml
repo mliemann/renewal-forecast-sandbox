@@ -22,8 +22,8 @@ jobs:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     # Linux and Windows run on GitHub-hosted runners for now. When the repo
     # variable CI_RUNNERS is unset and the self-hosted runners are live, they move
-    # to the labels 4070-linux and 4070-windows; with CI_RUNNERS=hosted (public
-    # repos) they stay on GitHub-hosted runners.
+    # to the self-hosted labels ci-linux and ci-windows; with CI_RUNNERS=hosted
+    # (public repos) they stay on GitHub-hosted runners.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -48,17 +48,17 @@ jobs:
         run: bash .github/ci-check.sh
 
   macos:
-    name: macOS (${{ vars.CI_RUNNERS == 'hosted' && 'hosted' || 'self-hosted mini' }}) / Python ${{ matrix.python }}
+    name: macOS (${{ vars.CI_RUNNERS == 'hosted' && 'hosted' || 'self-hosted' }}) / Python ${{ matrix.python }}
     # Repo variable CI_RUNNERS=hosted (public repos): GitHub-hosted macos-latest.
-    # Unset (private repos): the self-hosted mini. Fork pull requests never run
-    # here (what a branch carries runs with the runner's rights). No secrets,
-    # no pull_request_target. See MINI-MACOS-SETUP.md section 4.
+    # Unset (private repos): the organisation's self-hosted macOS runner. Fork
+    # pull requests never run there (what a branch carries runs with the
+    # runner's rights). No secrets, no pull_request_target.
     if: >-
       vars.CI_RUNNERS == 'hosted' ||
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ${{ vars.CI_RUNNERS == 'hosted' && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64","mini-macos"]') }}
-    timeout-minutes: 60 # the mini's start hook may wait for the machine to be free
+    runs-on: ${{ vars.CI_RUNNERS == 'hosted' && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64","ci-macos"]') }}
+    timeout-minutes: 60 # a self-hosted runner may wait until the machine is free
     strategy:
       fail-fast: false
       matrix:
@@ -78,7 +78,7 @@ jobs:
         run: |
           python -m venv .venv
           echo "PY=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
-      # mini-macos: setup-python needs sudo there, which the runner user does not
+      # Self-hosted macOS: setup-python needs sudo there, which the runner user does not
       # have. uv's standalone Pythons install in the runner's own home instead.
       - if: runner.environment == 'self-hosted'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
