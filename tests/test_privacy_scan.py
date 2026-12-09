@@ -239,11 +239,6 @@ def test_accepted_commit_still_scans_its_message(repo):
     assert any(f.kind == "personal term" and f.line > 4 for f in findings)
 
 
-def test_only_the_reviewed_merge_commits_are_accepted():
+def test_only_the_reviewed_merge_commit_is_accepted():
     ps = _load_scanner()
-    accepted = {
-        "b181aa794df7da6fce115ba9aaf300d2196e9c36",  # github.com merge of PR #1
-        "568bf6b47afbc6d1acfcb291f8ba5b32ba6d1cc2",  # github.com merge of PR #2
-    }
-    assert accepted == ps.ACCEPTED_COMMIT_IDENTITIES
-    assert all(len(sha) == 40 for sha in ps.ACCEPTED_COMMIT_IDENTITIES)  # full SHAs only
+    assert {"b181aa794df7da6fce115ba9aaf300d2196e9c36"} == ps.ACCEPTED_COMMIT_IDENTITIES
