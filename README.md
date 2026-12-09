@@ -162,8 +162,10 @@ masked).
 
 CI (`.github/workflows/ci.yml`) runs the same check on three operating systems
 for every pull request and every push to `main`: Linux and Windows on
-GitHub-hosted runners with Python 3.10 and 3.13, and macOS with the runner's
-own Python in a fresh virtual environment. Each job runs ruff,
+GitHub-hosted runners, and macOS on a self-hosted runner, each with Python
+3.10 and 3.13. On the self-hosted runner Python comes from uv
+(astral-sh/setup-uv, `uv python install`), because setup-python needs root
+there; on GitHub-hosted runners it comes from setup-python. Each job runs ruff,
 pytest, rebuilds the seed-42 demo and checks it matches `docs/index.html`, and
 runs the privacy scan in pattern-only mode (the personal terms list stays on the
 owner's machine). The self-hosted job never runs for pull requests from forks.

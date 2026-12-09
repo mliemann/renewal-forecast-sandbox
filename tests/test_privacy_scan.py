@@ -200,3 +200,45 @@ def test_lookalike_domains_are_not_allowed(repo, terms):
         git(repo, "add", "f.txt")
         code, out = scan(repo, "--staged", terms=terms)
         assert code == 1 and "email" in out
+
+
+def _load_scanner():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("privacy_scan_under_test", SCANNER)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look the module up while executing
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_accepted_commit_identity_is_sha_exact(repo):
+    ps = _load_scanner()
+    term_re = ps._term_pattern([TERM])
+    who = (TERM + " Smith", "someone" + "@" + "users.noreply.github.com")
+    _commit_as(repo, *who, "first")
+    accepted_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    _commit_as(repo, *who, "second")  # same identity, different commit
+
+    findings = ps.scan_history(repo, term_re, accepted={accepted_sha})
+    flagged = {f.where for f in findings if f.kind == "personal term"}
+    assert f"commit {accepted_sha[:10]}" not in flagged
+    assert len(flagged) == 1  # the second commit is still caught
+
+
+def test_accepted_commit_still_scans_its_message(repo):
+    ps = _load_scanner()
+    term_re = ps._term_pattern([TERM])
+    _commit_as(repo, TERM, "x" + "@" + "users.noreply.github.com", "note " + TERM)
+    sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    findings = ps.scan_history(repo, term_re, accepted={sha})
+    assert any(f.kind == "personal term" and f.line > 4 for f in findings)
+
+
+def test_only_the_reviewed_merge_commit_is_accepted():
+    ps = _load_scanner()
+    assert {"b181aa794df7da6fce115ba9aaf300d2196e9c36"} == ps.ACCEPTED_COMMIT_IDENTITIES

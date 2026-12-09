@@ -238,7 +238,20 @@ def scan_tracked(repo: Path, term_re: re.Pattern[str] | None) -> list[Finding]:
     return _scan_paths_and_blobs(items, term_re)
 
 
-def scan_history(repo: Path, term_re: re.Pattern[str] | None) -> list[Finding]:
+# Commits whose author/committer identity the owner reviewed and accepted.
+# SHA-exact; covers only the identity fields, never the message or file contents.
+ACCEPTED_COMMIT_IDENTITIES = {
+    # Accepted by the owner on 2026-12-09: the github.com merge of PR #1. It
+    # holds only the owner's own public name and no-reply email from his own merge.
+    "b181aa794df7da6fce115ba9aaf300d2196e9c36",
+}
+
+
+def scan_history(
+    repo: Path,
+    term_re: re.Pattern[str] | None,
+    accepted: frozenset[str] | set[str] = frozenset(ACCEPTED_COMMIT_IDENTITIES),
+) -> list[Finding]:
     findings: list[Finding] = []
     try:
         revs = _git(["rev-list", "--all"], repo).decode().split()
@@ -254,7 +267,7 @@ def scan_history(repo: Path, term_re: re.Pattern[str] | None) -> list[Finding]:
         where = f"commit {rev[:10]}"
         for i in (0, 2):  # (author name, email), (committer name, email)
             name, email = identities[i], identities[i + 1]
-            if is_public_noreply_identity(name, email):
+            if rev in accepted or is_public_noreply_identity(name, email):
                 continue
             findings.extend(
                 Finding(where, i + 1 + j, f.kind, f.shown)

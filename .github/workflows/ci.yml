@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -47,25 +48,48 @@ jobs:
         run: bash .github/ci-check.sh
 
   macos:
-    name: macOS (${{ vars.CI_RUNNERS == 'hosted' && 'hosted' || 'self-hosted mini' }}) / runner Python
+    name: macOS (${{ vars.CI_RUNNERS == 'hosted' && 'hosted' || 'self-hosted mini' }}) / Python ${{ matrix.python }}
     # Repo variable CI_RUNNERS=hosted (public repos): GitHub-hosted macos-latest.
-    # Unset (private repos): the self-hosted mini, which never runs code from
-    # forks. No secrets, no pull_request_target.
+    # Unset (private repos): the self-hosted mini. Fork pull requests never run
+    # here (what a branch carries runs with the runner's rights). No secrets,
+    # no pull_request_target. See MINI-MACOS-SETUP.md section 4.
     if: >-
       vars.CI_RUNNERS == 'hosted' ||
-      github.event_name == 'push' ||
+      github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ vars.CI_RUNNERS == 'hosted' && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64","mini-macos"]') }}
-    timeout-minutes: 20
+    timeout-minutes: 60 # the mini's start hook may wait for the machine to be free
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Create venv in the job workspace (no global installs)
+      # GitHub's own macOS runners: setup-python as on Linux and Windows.
+      - if: runner.environment == 'github-hosted'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - if: runner.environment == 'github-hosted'
+        name: Create venv
         run: |
-          python3 -c 'import sys; assert sys.version_info >= (3, 10), sys.version'
-          python3 -m venv "$RUNNER_TEMP/rfs-venv"
-          echo "PY=$RUNNER_TEMP/rfs-venv/bin/python" >> "$GITHUB_ENV"
+          python -m venv .venv
+          echo "PY=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
+      # mini-macos: setup-python needs sudo there, which the runner user does not
+      # have. uv's standalone Pythons install in the runner's own home instead.
+      - if: runner.environment == 'self-hosted'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - if: runner.environment == 'self-hosted'
+        name: Python ${{ matrix.python }} from uv, venv in the workspace
+        env:
+          UV_PYTHON_PREFERENCE: only-managed
+        run: |
+          uv python install "${{ matrix.python }}" && uv venv --seed --python "${{ matrix.python }}"
+          echo "PY=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
       - name: Check
         run: bash .github/ci-check.sh
