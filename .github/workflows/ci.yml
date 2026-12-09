@@ -47,7 +47,7 @@ jobs:
         run: bash .github/ci-check.sh
 
   macos:
-    name: macOS (${{ vars.CI_RUNNERS == 'hosted' && 'hosted' || 'self-hosted mini' }}) / runner Python
+    name: macOS (${{ vars.CI_RUNNERS == 'hosted' && 'hosted' || 'self-hosted mini' }}) / Python ${{ matrix.python }} via uv
     # Repo variable CI_RUNNERS=hosted (public repos): GitHub-hosted macos-latest.
     # Unset (private repos): the self-hosted mini, which never runs code from
     # forks. No secrets, no pull_request_target.
@@ -57,15 +57,29 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ vars.CI_RUNNERS == 'hosted' && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64","mini-macos"]') }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13"]
+    env:
+      # Python comes from uv, not actions/setup-python or the runner's system
+      # Python. Interpreters and caches stay inside this job's temp folder, so
+      # nothing is installed globally on the runner.
+      UV_PYTHON_INSTALL_DIR: ${{ runner.temp }}/uv-python
+      UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Create venv in the job workspace (no global installs)
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Install Python with uv and create a venv in the job temp folder
         run: |
-          python3 -c 'import sys; assert sys.version_info >= (3, 10), sys.version'
-          python3 -m venv "$RUNNER_TEMP/rfs-venv"
+          uv python install "${{ matrix.python }}"
+          uv venv --seed --python "${{ matrix.python }}" "$RUNNER_TEMP/rfs-venv"
           echo "PY=$RUNNER_TEMP/rfs-venv/bin/python" >> "$GITHUB_ENV"
       - name: Check
         run: bash .github/ci-check.sh
