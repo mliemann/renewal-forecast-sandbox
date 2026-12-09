@@ -136,6 +136,20 @@ def _ip_allowed(octets: tuple[int, ...]) -> bool:
     return (a, b, c) in {(192, 0, 2), (198, 51, 100), (203, 0, 113)}
 
 
+NOREPLY_RE = re.compile(r"^(?:\d+\+)?([A-Za-z0-9-]+)@users\.noreply\.github\.com$", re.IGNORECASE)
+
+
+def is_public_noreply_identity(name: str, email: str) -> bool:
+    """True for a GitHub no-reply identity whose name is exactly its own login.
+
+    ``login <id+login@users.noreply.github.com>`` is the public identity GitHub
+    shows anyway, and the one these repos must commit as; it is not scanned
+    against the terms list. Any other name next to a no-reply address still is.
+    """
+    m = NOREPLY_RE.match(email.strip())
+    return bool(m) and name.strip().lower() == m.group(1).lower()
+
+
 def safe_label(where: str, term_re: re.Pattern[str] | None) -> str:
     """A file path or label fit to print: personal terms and values in it are masked."""
     where = HOME_RE.sub(lambda m: mask(m.group(0)), where)
@@ -222,7 +236,21 @@ def scan_history(repo: Path, term_re: re.Pattern[str] | None) -> list[Finding]:
     # Commit metadata: author, committer and message.
     for rev in sorted(revs):
         meta = _git(["show", "-s", "--format=%an%n%ae%n%cn%n%ce%n%B", rev], repo)
-        findings.extend(scan_text(meta.decode("utf-8", "replace"), f"commit {rev[:10]}", term_re))
+        lines = meta.decode("utf-8", "replace").split("\n")
+        identities, message = lines[:4], "\n".join(lines[4:])
+        where = f"commit {rev[:10]}"
+        for i in (0, 2):  # (author name, email), (committer name, email)
+            name, email = identities[i], identities[i + 1]
+            if is_public_noreply_identity(name, email):
+                continue
+            findings.extend(
+                Finding(where, i + 1 + j, f.kind, f.shown)
+                for j, value in enumerate((name, email))
+                for f in scan_text(value, where, term_re)
+            )
+        findings.extend(
+            Finding(where, f.line + 4, f.kind, f.shown) for f in scan_text(message, where, term_re)
+        )
     # Every blob reachable from any commit, with every path it had.
     objects = _git(["rev-list", "--all", "--objects"], repo).decode("utf-8", "replace")
     seen: dict[str, str] = {}

@@ -157,3 +157,32 @@ def test_hook_installer_writes_hook(repo):
     text = hook.read_text(encoding="utf-8")
     assert text.startswith("#!/bin/sh")
     assert "privacy_scan.py --staged --require-terms" in text
+
+
+def _commit_as(repo, name, email, message="change"):
+    (repo / "f.txt").write_text(message + "\n", encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "-c", f"user.name={name}", "-c", f"user.email={email}", "commit", "-q", "-m", message)
+
+
+def test_public_noreply_identity_is_allowed_even_if_login_is_a_term(repo, terms):
+    login = TERM.lower()
+    _commit_as(repo, login, "123+" + login + "@" + "users.noreply.github.com")
+    code, out = scan(repo, "--history", "--require-terms", terms=terms)
+    assert code == 0, out
+
+
+def test_other_names_on_a_noreply_address_are_still_scanned(repo, terms):
+    _commit_as(repo, TERM + " Smith", "123+someone" + "@" + "users.noreply.github.com")
+    code, out = scan(repo, "--history", "--require-terms", terms=terms)
+    assert code == 1
+    assert "commit " in out and "personal term" in out
+    assert TERM.lower() not in out.lower()
+
+
+def test_term_in_commit_message_is_caught_even_with_noreply_identity(repo, terms):
+    login = "octo"
+    _commit_as(repo, login, "1+" + login + "@" + "users.noreply.github.com", "fix for " + TERM)
+    code, out = scan(repo, "--history", "--require-terms", terms=terms)
+    assert code == 1
+    assert "personal term" in out
