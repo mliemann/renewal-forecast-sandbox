@@ -55,7 +55,7 @@ jobs:
       vars.CI_RUNNERS == 'hosted' ||
       github.event_name == 'push' ||
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ${{ vars.CI_RUNNERS == 'hosted' && 'macos-latest' || fromJSON('["self-hosted","mini-macos"]') }}
+    runs-on: ${{ vars.CI_RUNNERS == 'hosted' && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64","mini-macos"]') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
