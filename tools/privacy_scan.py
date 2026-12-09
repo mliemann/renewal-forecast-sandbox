@@ -244,6 +244,9 @@ ACCEPTED_COMMIT_IDENTITIES = {
     # Accepted by the owner on 2026-12-09: the github.com merge of PR #1. It
     # holds only the owner's own public name and no-reply email from his own merge.
     "b181aa794df7da6fce115ba9aaf300d2196e9c36",
+    # The owner merged PR #2 via github.com on 2026-12-09: same case as above,
+    # only his own public name and no-reply email from his own merge.
+    "568bf6b47afbc6d1acfcb291f8ba5b32ba6d1cc2",
 }
 
 
