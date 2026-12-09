@@ -202,43 +202,36 @@ def test_lookalike_domains_are_not_allowed(repo, terms):
         assert code == 1 and "email" in out
 
 
-def _load_scanner():
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location("privacy_scan_under_test", SCANNER)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclasses look the module up while executing
-    spec.loader.exec_module(module)
-    return module
+OWNER_ID = "77688451"
+NOREPLY = "@" + "users.noreply.github.com"
 
 
-def test_accepted_commit_identity_is_sha_exact(repo):
-    ps = _load_scanner()
-    term_re = ps._term_pattern([TERM])
-    who = (TERM + " Smith", "someone" + "@" + "users.noreply.github.com")
-    _commit_as(repo, *who, "first")
-    accepted_sha = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
-    ).stdout.strip()
-    _commit_as(repo, *who, "second")  # same identity, different commit
-
-    findings = ps.scan_history(repo, term_re, accepted={accepted_sha})
-    flagged = {f.where for f in findings if f.kind == "personal term"}
-    assert f"commit {accepted_sha[:10]}" not in flagged
-    assert len(flagged) == 1  # the second commit is still caught
+def test_owner_noreply_passes_whatever_the_display_name(repo, terms):
+    # e.g. a github.com merge or revert: display name on the terms list
+    _commit_as(repo, TERM + " Smith", OWNER_ID + "+" + "somelogin" + NOREPLY, "Merge pull request")
+    code, out = scan(repo, "--history", "--require-terms", terms=terms)
+    assert code == 0, out
 
 
-def test_accepted_commit_still_scans_its_message(repo):
-    ps = _load_scanner()
-    term_re = ps._term_pattern([TERM])
-    _commit_as(repo, TERM, "x" + "@" + "users.noreply.github.com", "note " + TERM)
-    sha = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
-    ).stdout.strip()
-    findings = ps.scan_history(repo, term_re, accepted={sha})
-    assert any(f.kind == "personal term" and f.line > 4 for f in findings)
+@pytest.mark.parametrize(
+    "email",
+    [
+        "12345678+somelogin" + NOREPLY,  # a different account id
+        OWNER_ID + "+somelogin" + NOREPLY + ".evil.com",  # look-alike domain
+        "x" + OWNER_ID + "+somelogin" + NOREPLY,  # id with a prefix
+        "someone" + "@" + "example.com",  # not a no-reply address
+    ],
+)
+def test_same_name_with_any_other_email_is_caught(repo, terms, email):
+    _commit_as(repo, TERM + " Smith", email)
+    code, out = scan(repo, "--history", "--require-terms", terms=terms)
+    assert code == 1
+    assert "personal term" in out
+    assert TERM.lower() not in out.lower()
 
 
-def test_only_the_reviewed_merge_commit_is_accepted():
-    ps = _load_scanner()
-    assert {"b181aa794df7da6fce115ba9aaf300d2196e9c36"} == ps.ACCEPTED_COMMIT_IDENTITIES
+def test_owner_noreply_commit_message_is_still_scanned(repo, terms):
+    _commit_as(repo, TERM, OWNER_ID + "+somelogin" + NOREPLY, "note for " + TERM)
+    code, out = scan(repo, "--history", "--require-terms", terms=terms)
+    assert code == 1
+    assert "personal term" in out

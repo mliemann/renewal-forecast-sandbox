@@ -164,6 +164,22 @@ def is_public_noreply_identity(name: str, email: str) -> bool:
     return bool(m) and name.strip().lower() == m.group(1).lower()
 
 
+# The repo owner's GitHub account id. Owner decision 2026-12-09: an author or
+# committer whose email is this account's no-reply address passes whatever the
+# display name, which covers commits made with github.com's buttons (merge,
+# revert). Commit messages and file contents are still fully scanned, and any
+# other name or email is still checked.
+OWNER_GITHUB_ID = "77688451"
+OWNER_NOREPLY_RE = re.compile(
+    rf"^{OWNER_GITHUB_ID}\+[A-Za-z0-9-]+@users\.noreply\.github\.com$", re.IGNORECASE
+)
+
+
+def is_owner_noreply(email: str) -> bool:
+    """True only for the owner's own GitHub no-reply address (exact match)."""
+    return bool(OWNER_NOREPLY_RE.fullmatch(email.strip()))
+
+
 def safe_label(where: str, term_re: re.Pattern[str] | None) -> str:
     """A file path or label fit to print: personal terms and values in it are masked."""
     where = HOME_RE.sub(lambda m: mask(m.group(0)), where)
@@ -238,20 +254,7 @@ def scan_tracked(repo: Path, term_re: re.Pattern[str] | None) -> list[Finding]:
     return _scan_paths_and_blobs(items, term_re)
 
 
-# Commits whose author/committer identity the owner reviewed and accepted.
-# SHA-exact; covers only the identity fields, never the message or file contents.
-ACCEPTED_COMMIT_IDENTITIES = {
-    # Accepted by the owner on 2026-12-09: the github.com merge of PR #1. It
-    # holds only the owner's own public name and no-reply email from his own merge.
-    "b181aa794df7da6fce115ba9aaf300d2196e9c36",
-}
-
-
-def scan_history(
-    repo: Path,
-    term_re: re.Pattern[str] | None,
-    accepted: frozenset[str] | set[str] = frozenset(ACCEPTED_COMMIT_IDENTITIES),
-) -> list[Finding]:
+def scan_history(repo: Path, term_re: re.Pattern[str] | None) -> list[Finding]:
     findings: list[Finding] = []
     try:
         revs = _git(["rev-list", "--all"], repo).decode().split()
@@ -267,7 +270,7 @@ def scan_history(
         where = f"commit {rev[:10]}"
         for i in (0, 2):  # (author name, email), (committer name, email)
             name, email = identities[i], identities[i + 1]
-            if rev in accepted or is_public_noreply_identity(name, email):
+            if is_public_noreply_identity(name, email) or is_owner_noreply(email):
                 continue
             findings.extend(
                 Finding(where, i + 1 + j, f.kind, f.shown)
