@@ -1,0 +1,4 @@
+# Exact strings the privacy scan ignores. Public on purpose; one per line.
+# The public release copy's address and its GitHub Pages demo.
+mliemann/renewal-forecast-sandbox
+mliemann.github.io/renewal-forecast-sandbox

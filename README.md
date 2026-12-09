@@ -1,6 +1,9 @@
 # Renewal forecast sandbox
 
-[![CI](https://github.com/public-builds-lab/renewal-forecast-sandbox/actions/workflows/ci.yml/badge.svg)](https://github.com/public-builds-lab/renewal-forecast-sandbox/actions/workflows/ci.yml)
+[![CI](https://github.com/mliemann/renewal-forecast-sandbox/actions/workflows/ci.yml/badge.svg)](https://github.com/mliemann/renewal-forecast-sandbox/actions/workflows/ci.yml)
+
+**Live demo:** <https://mliemann.github.io/renewal-forecast-sandbox/> ·
+**Repository:** <https://github.com/mliemann/renewal-forecast-sandbox>
 
 Forecast gross and net revenue retention (GRR, NRR) from upcoming renewals, then
 hold every forecast to account against what actually happened. Runs end to end on
@@ -19,9 +22,10 @@ direction.
 
 ## What it does
 
-1. **Generates a synthetic renewal book** (`sandbox/generate.py`): 500 fictional
-   accounts ("Account 0001", ...) in SMB, Mid-Market and Enterprise segments over
-   eight quarters. Each renewal has pre-renewal signals (health 0-100, usage
+1. **Generates a synthetic renewal book** (`sandbox/generate.py`): 1,000 fictional
+   accounts ("Account 0001", ...) in SMB, Mid-Market and Enterprise segments, renewing
+   over eight calendar quarters (2025-Q1 to 2026-Q4), plus the new accounts won in
+   2025 that renew for the first time in 2026. Each renewal has pre-renewal signals (health 0-100, usage
    trend, support load) and an actual outcome: churn, contraction, flat or
    expansion. Outcomes depend on a hidden risk that health only sees through
    noise, plus quarterly market shocks that no signal can see.
@@ -48,32 +52,47 @@ direction.
 
 ## Results (seed 42, synthetic)
 
-Walk-forward, quarters 3-8, all segments, percentage points:
+Actual retention of the whole book, per quarter:
+
+| Quarter | Renewals | GRR | NRR |
+|---|---:|---:|---:|
+| 2025-Q1 | 245 | 94.2% | 109.0% |
+| 2025-Q2 | 236 | 95.5% | 107.5% |
+| 2025-Q3 | 263 | 92.1% | 101.6% |
+| 2025-Q4 | 256 | 95.4% | 107.2% |
+| 2026-Q1 | 253 | 93.1% | 111.7% |
+| 2026-Q2 | 240 | 92.8% | 110.1% |
+| 2026-Q3 | 263 | 94.1% | 106.3% |
+| 2026-Q4 | 267 | 94.7% | 108.8% |
+
+Walk-forward forecast error, 2025-Q3 to 2026-Q4 (the first two quarters are
+warm-up), all segments, in percentage points:
 
 | Method | GRR MAE | GRR bias | NRR MAE | NRR bias |
 |---|---:|---:|---:|---:|
-| Naive trailing rate | 4.78 | -3.4 | 6.66 | -5.5 |
-| Health-weighted | 4.78 | -4.6 | 7.57 | -7.6 |
-| Scenario P50 | 4.44 | -4.1 | 7.22 | -7.2 |
+| Naive trailing rate | 1.33 | +0.4 | 2.88 | -0.3 |
+| Health-weighted | 0.90 | +0.1 | 2.91 | +0.3 |
+| Scenario P50 | 1.05 | +0.5 | 3.04 | +0.5 |
 
 Across 30 other books (seeds 1-30, 180 seed-quarters):
 
 | Method | GRR MAE | GRR bias | NRR MAE | NRR bias |
 |---|---:|---:|---:|---:|
-| Naive trailing rate | 5.01 | -0.9 | 6.92 | -1.0 |
-| Health-weighted | 3.88 | -0.5 | 4.97 | -0.5 |
+| Naive trailing rate | 2.20 | -0.0 | 3.68 | -0.3 |
+| Health-weighted | 2.04 | +0.1 | 3.23 | -0.1 |
 
-Health-weighted has the lower NRR error in 93% of seeds.
+Health-weighted has the lower NRR error in 73% of seeds.
 
-**Read this honestly.** On the default seed the health-weighted method does *not*
-beat the naive baseline: quarter 3 took a market shock that health could not see,
-the model calibrated on it, and both methods spent the next quarters too
-pessimistic. Over many books the health-weighted method is clearly better and
-close to unbiased. That is the point of the backtest: one quarter, or one book,
-is an anecdote. The scenario band also covers the actual NRR in only 2 of 6
-quarters, far less often than its 80% label promises, because it models outcome
-luck, not shocks. A band that looks precise and is not is exactly what a forecast
-review should surface.
+**Read this honestly.** Neither method is biased: over many books both land
+within a few tenths of a point on average. Health-weighted is the better
+forecaster, but by a modest margin. On this book it is clearly closer on GRR and
+about level on NRR. NRR is harder because a handful of large Enterprise
+expansions move it, and no health score predicts how big an expansion will be.
+It loses to the naive baseline in about a quarter of books. That is the point of
+the backtest: one quarter, or one book, is an anecdote. The scenario band held
+actual NRR in 4 of 6 quarters, short of its 80% label, because it models outcome
+luck and not the quarter-level shocks a health score cannot see. A band that
+looks more precise than it is, is exactly what a forecast review should surface.
 
 ![GRR forecast vs actual](docs/grr_forecast_vs_actual.png)
 
@@ -191,6 +210,26 @@ repo (`PRIVACY_TERMS_FILE`). It masks what it finds and never prints a term.
 Every account, amount and outcome is synthetic, generated from a fixed seed by
 `sandbox/generate.py`. Names are placeholders, segments are generic, and dollar
 amounts are random draws, not modelled on any real company or book of business.
+
+The generator is tuned to look like a plausible B2B book. These are synthetic
+assumptions, checked by tests, not benchmarks:
+
+| Segment | Share of accounts | Starting ARR | GRR (pooled) | NRR (pooled) |
+|---|---:|---|---|---|
+| SMB | 55% | 5k-30k | ~82-88% | ~90-100% |
+| Mid-Market | 30% | 30k-150k | ~88-93% | ~98-108% |
+| Enterprise | 15% | 150k-1M | ~92-97% | ~105-115% |
+| Blended | | | ~88-94% | ~100-110% |
+
+- Churn removes the whole ARR. Contraction removes 10-35% of it. Expansion adds
+  15-45% (20-50% for Enterprise).
+- Each quarter's renewal cohort is about the same size (roughly 240-270 renewals).
+  No five accounts make up more than about a quarter of a cohort's ARR.
+- Health predicts outcomes but imperfectly. Across the book, churn runs at about
+  27% in the "at risk" band (health under 40) and about 2-3% in the "strong" band
+  (80 and up).
+- Each quarter gets a small drift that health can see and a small market shock it
+  cannot. Quarter-to-quarter GRR moves by a few points, not tens.
 
 ## About
 

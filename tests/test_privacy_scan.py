@@ -235,3 +235,16 @@ def test_owner_noreply_commit_message_is_still_scanned(repo, terms):
     code, out = scan(repo, "--history", "--require-terms", terms=terms)
     assert code == 1
     assert "personal term" in out
+
+
+def test_privacy_allow_file_skips_exact_public_strings_only(repo, terms):
+    public = TERM.lower() + "/some-public-repo"
+    (repo / ".privacy-allow").write_text("# public by design\n" + public + "\n", encoding="utf-8")
+    (repo / "README.md").write_text("see github.com/" + public + "\n", encoding="utf-8")
+    git(repo, "add", ".")
+    code, out = scan(repo, "--staged", "--require-terms", terms=terms)
+    assert code == 0, out
+    (repo / "notes.md").write_text("call " + TERM + " later\n", encoding="utf-8")
+    git(repo, "add", ".")
+    code, out = scan(repo, "--staged", "--require-terms", terms=terms)
+    assert code == 1 and "notes.md" in out

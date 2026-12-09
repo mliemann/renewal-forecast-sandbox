@@ -21,6 +21,10 @@ The terms list is read from ``PRIVACY_TERMS_FILE`` or, if unset, from
 blank lines and ``#`` comments are ignored. Terms are never printed: a hit
 is reported as ``[personal term]``. Other hits are masked.
 
+Exact public strings listed one per line in ``.privacy-allow`` at the repo root
+(for example the public release copy's address) are removed from each line before
+it is checked. Keep that list short: everything in it is public by design.
+
 Exit codes: 0 clean, 1 findings, 2 configuration error.
 """
 
@@ -189,10 +193,25 @@ def safe_label(where: str, term_re: re.Pattern[str] | None) -> str:
     return where
 
 
+ALLOW_FILE = ".privacy-allow"
+_allowed_strings: tuple[str, ...] = ()
+
+
+def load_allow(repo: Path) -> tuple[str, ...]:
+    """Exact public strings from ``.privacy-allow`` (comments and blanks skipped)."""
+    path = repo / ALLOW_FILE
+    if not path.is_file():
+        return ()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return tuple(s.strip() for s in lines if s.strip() and not s.strip().startswith("#"))
+
+
 def scan_text(text: str, where: str, term_re: re.Pattern[str] | None) -> list[Finding]:
     findings: list[Finding] = []
     where = safe_label(where, term_re)
     for lineno, line in enumerate(text.splitlines(), start=1):
+        for allowed in _allowed_strings:
+            line = line.replace(allowed, "")
         for m in EMAIL_RE.finditer(line):
             if not email_allowed(m.group(0)):
                 findings.append(Finding(where, lineno, "email", mask(m.group(0))))
@@ -324,6 +343,8 @@ def main(argv: list[str] | None = None) -> int:
     term_re = _term_pattern(terms)
 
     repo = Path(args.repo).resolve()
+    global _allowed_strings
+    _allowed_strings = load_allow(repo)
     try:
         if args.staged:
             findings, mode = scan_staged(repo, term_re), "staged"
