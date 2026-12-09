@@ -1,0 +1,302 @@
+/*
+ * Portfolio theme: design tokens and shared components.
+ *
+ * Source: the visual system of https://marlonliemann.com (its published
+ * /tokens.css and design sheet): "modern with an Art Deco edge". Colors, type
+ * and motifs only; no content from the site. Reusable by the other portfolio
+ * repos: copy this file and use only these custom properties.
+ *
+ * Rules carried over from the design sheet:
+ * - ornament (champagne gold) is decorative only and never carries text;
+ * - text pairs meet WCAG AA in both modes;
+ * - light/dark follows the system, a saved toggle choice overrides it;
+ * - motion is off under prefers-reduced-motion.
+ */
+
+:root {
+  color-scheme: light;
+  --background: #F6F1E7;     /* ivory */
+  --surface: #FBF8F1;
+  --text: #141A26;           /* ink */
+  --text-secondary: #4A4F5C;
+  --accent: #7A5C14;         /* bronze: links, primary series */
+  --accent-2: #1F6F5C;       /* emerald: second accent, focus ring */
+  --on-accent: #F6F1E7;
+  --ornament: #C9A24A;       /* champagne gold: rules, frames (decorative only) */
+  --separator: #8A7440;      /* control borders */
+  --print-ink: #000000;
+  --print-paper: #FFFFFF;
+
+  --font-display: "Josefin Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --page: 72rem;
+  --gutter: clamp(1rem, 4vw, 2.5rem);
+  --glass: color-mix(in srgb, var(--surface) 74%, transparent);
+  --s: 14px;  /* frame notch step */
+  --h: 7px;   /* frame notch half step */
+  --w: 1px;   /* hairline */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --background: #0E1726;   /* deco night */
+    --surface: #16213A;
+    --text: #F3EDE0;         /* ivory */
+    --text-secondary: #C9C2B3;
+    --accent: #E0C27A;       /* gold */
+    --accent-2: #4FA88C;     /* jade */
+    --on-accent: #0E1726;
+    --ornament: #D4B060;
+    --separator: #8C7A52;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0E1726;
+  --surface: #16213A;
+  --text: #F3EDE0;
+  --text-secondary: #C9C2B3;
+  --accent: #E0C27A;
+  --accent-2: #4FA88C;
+  --on-accent: #0E1726;
+  --ornament: #D4B060;
+  --separator: #8C7A52;
+}
+
+/* --- base ---------------------------------------------------------------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.15;
+  margin: 0 0 0.5em;
+  text-wrap: balance;
+}
+
+h1 { font-size: clamp(2rem, 1.5rem + 2vw, 3rem); letter-spacing: 0.02em; }
+h3 { font-size: 1.1rem; }
+
+a { color: var(--accent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+
+.skip {
+  position: absolute; top: -10rem; left: 0.5rem; z-index: 10;
+  padding: 0.75rem 1rem; background: var(--accent); color: var(--on-accent);
+}
+.skip:focus { top: 0.5rem; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* --- header, footer ------------------------------------------------------ */
+
+.site-header, main, .site-footer {
+  width: 100%; max-width: var(--page); margin: 0 auto; padding-inline: var(--gutter);
+}
+.site-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding-block: 0.5rem;
+}
+.brand {
+  display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px;
+  color: var(--text); font-family: var(--font-display); font-weight: 600;
+  letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none;
+}
+.brand-frame { fill: none; stroke: var(--ornament); stroke-width: 1.5px; }
+.brand-diamond { fill: var(--accent); }
+
+.theme-toggle {
+  display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0;
+  border: 1px solid var(--separator); background: none; color: var(--text); cursor: pointer;
+}
+.theme-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.theme-toggle .sun { display: none; }
+:root[data-mode="dark"] .theme-toggle .sun { display: block; }
+:root[data-mode="dark"] .theme-toggle .moon { display: none; }
+
+.rule { display: block; height: var(--w); background: var(--ornament); border: 0; margin: 0; }
+
+main { flex: 1; padding-bottom: 3rem; }
+
+.lead { color: var(--text-secondary); max-width: 44rem; font-size: 1.15rem; }
+
+.site-footer { padding-bottom: 2rem; color: var(--text-secondary); font-size: 0.95rem; }
+.site-footer p { margin: 1rem 0 0; }
+
+/* --- sections ------------------------------------------------------------ */
+
+section { margin-top: 3rem; }
+
+.section-title { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 1.25rem; }
+.section-title h2 {
+  margin: 0; font-size: 1.15rem; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.numeral {
+  display: inline-grid; place-items: center; min-width: 2.4rem; height: 2.4rem; padding: 0 0.35rem;
+  border: 1px solid var(--ornament); color: var(--accent);
+  font-family: var(--font-display); font-weight: 600; letter-spacing: 0.08em;
+}
+
+.kicker {
+  margin: 0 0 0.35rem; color: var(--accent-2);
+  font-family: var(--font-display); font-size: 0.85rem; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase;
+}
+
+/* --- stepped-corner frame (cards) ---------------------------------------- */
+
+.frame {
+  --outer: var(--s) 0, calc(100% - var(--s)) 0, calc(100% - var(--s)) var(--h),
+    calc(100% - var(--h)) var(--h), calc(100% - var(--h)) var(--s), 100% var(--s),
+    100% calc(100% - var(--s)), calc(100% - var(--h)) calc(100% - var(--s)),
+    calc(100% - var(--h)) calc(100% - var(--h)), calc(100% - var(--s)) calc(100% - var(--h)),
+    calc(100% - var(--s)) 100%, var(--s) 100%, var(--s) calc(100% - var(--h)),
+    var(--h) calc(100% - var(--h)), var(--h) calc(100% - var(--s)), 0 calc(100% - var(--s)),
+    0 var(--s), var(--h) var(--s), var(--h) var(--h), var(--s) var(--h);
+  --inner: calc(var(--s) + var(--w)) var(--w), calc(100% - var(--s) - var(--w)) var(--w),
+    calc(100% - var(--s) - var(--w)) calc(var(--h) + var(--w)),
+    calc(100% - var(--h) - var(--w)) calc(var(--h) + var(--w)),
+    calc(100% - var(--h) - var(--w)) calc(var(--s) + var(--w)),
+    calc(100% - var(--w)) calc(var(--s) + var(--w)),
+    calc(100% - var(--w)) calc(100% - var(--s) - var(--w)),
+    calc(100% - var(--h) - var(--w)) calc(100% - var(--s) - var(--w)),
+    calc(100% - var(--h) - var(--w)) calc(100% - var(--h) - var(--w)),
+    calc(100% - var(--s) - var(--w)) calc(100% - var(--h) - var(--w)),
+    calc(100% - var(--s) - var(--w)) calc(100% - var(--w)),
+    calc(var(--s) + var(--w)) calc(100% - var(--w)),
+    calc(var(--s) + var(--w)) calc(100% - var(--h) - var(--w)),
+    calc(var(--h) + var(--w)) calc(100% - var(--h) - var(--w)),
+    calc(var(--h) + var(--w)) calc(100% - var(--s) - var(--w)),
+    var(--w) calc(100% - var(--s) - var(--w)), var(--w) calc(var(--s) + var(--w)),
+    calc(var(--h) + var(--w)) calc(var(--s) + var(--w)),
+    calc(var(--h) + var(--w)) calc(var(--h) + var(--w)),
+    calc(var(--s) + var(--w)) calc(var(--h) + var(--w));
+  position: relative;
+  min-width: 0;
+  padding: 1.5rem 1.5rem 1.25rem;
+  background: var(--glass);
+  clip-path: polygon(var(--outer));
+}
+.frame::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--ornament);
+  clip-path: polygon(evenodd, var(--outer), var(--s) 0, var(--inner), calc(var(--s) + var(--w)) var(--w));
+}
+
+.grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); }
+
+.metric {
+  margin: 0 0 0.25rem; color: var(--accent);
+  font-family: var(--font-display); font-size: clamp(2rem, 1.7rem + 1.2vw, 2.6rem);
+  font-weight: 600; line-height: 1;
+}
+
+/* --- controls ------------------------------------------------------------ */
+
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem 1.5rem; align-items: end; }
+.control { display: grid; gap: 0.3rem; min-width: 0; }
+.control label, .control legend {
+  font-family: var(--font-display); font-size: 0.85rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--text);
+}
+select, input[type="range"] { accent-color: var(--accent-2); }
+select {
+  min-height: 44px; padding: 0 0.75rem; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid var(--separator); border-radius: 0;
+}
+input[type="range"] { width: 100%; min-height: 44px; }
+.control output { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+.button {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem;
+  border: 1px solid var(--separator); background: none; color: var(--text); cursor: pointer;
+  font-family: var(--font-display); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+}
+
+/* --- tables -------------------------------------------------------------- */
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+caption { text-align: left; color: var(--text-secondary); padding-bottom: 0.5rem; }
+th, td { padding: 0.5rem 0.75rem; text-align: right; border-bottom: 1px solid var(--separator); }
+th:first-child, td:first-child { text-align: left; }
+thead th {
+  font-family: var(--font-display); font-weight: 600; font-size: 0.85rem;
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.best { color: var(--accent-2); font-weight: 700; }
+
+details > summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+
+/* --- charts -------------------------------------------------------------- */
+
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .grid-line { stroke: var(--separator); stroke-opacity: 0.35; stroke-width: 1; }
+.chart .axis { stroke: var(--separator); stroke-width: 1; }
+.chart .tick { fill: var(--text-secondary); font-size: 14px; font-family: var(--font-body); }
+.chart .series { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .s-actual { stroke: var(--text); }
+.chart .s-primary { stroke: var(--accent); }
+.chart .s-secondary { stroke: var(--accent-2); stroke-dasharray: 6 4; }
+.chart .band { fill: var(--accent); fill-opacity: 0.14; }
+.chart .dot-actual { fill: var(--text); }
+.chart .dot-primary { fill: var(--accent); }
+.chart .dot-secondary { fill: var(--accent-2); }
+.chart .dot { stroke: var(--surface); stroke-width: 2; }
+.chart .hit { fill: transparent; cursor: crosshair; }
+.chart .label { font-size: 14px; font-family: var(--font-body); }
+.chart .label-actual { fill: var(--text); }
+.chart .label-primary { fill: var(--accent); }
+.chart .label-secondary { fill: var(--accent-2); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.5rem 0 0; padding: 0; list-style: none;
+  color: var(--text-secondary); font-size: 0.9rem; }
+.legend li { display: inline-flex; align-items: center; gap: 0.45rem; }
+.swatch { display: inline-block; width: 1.4rem; height: 0; border-top: 3px solid; }
+.swatch.actual { border-color: var(--text); }
+.swatch.primary { border-color: var(--accent); }
+.swatch.secondary { border-color: var(--accent-2); border-top-style: dashed; }
+.swatch.band { height: 0.8rem; border: 0; background: var(--accent); opacity: 0.25; }
+
+.readout { min-height: 1.6em; margin: 0.25rem 0 0; color: var(--text-secondary); font-size: 0.95rem;
+  font-variant-numeric: tabular-nums; }
+
+/* --- accessibility and print -------------------------------------------- */
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .frame { background: var(--surface); }
+}
+@media (prefers-contrast: more) {
+  .frame { --w: 2px; }
+  .frame::before { background: var(--text); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media print {
+  body { background: var(--print-paper); color: var(--print-ink); }
+  .skip, .theme-toggle, .controls, .rule, .frame::before { display: none !important; }
+  .frame { clip-path: none; background: none; }
+}
+
+.grid.tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.controls .button { justify-self: start; }

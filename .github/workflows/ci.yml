@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  hosted:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    # Linux and Windows run on GitHub-hosted runners for now. When the repo
+    # variable CI_RUNNERS is unset and the self-hosted runners are live, they move
+    # to the labels 4070-linux and 4070-windows; with CI_RUNNERS=hosted (public
+    # repos) they stay on GitHub-hosted runners.
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history for the privacy scan
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Create venv
+        run: |
+          python -m venv .venv
+          if [ -x .venv/bin/python ]; then echo "PY=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
+          else echo "PY=$PWD/.venv/Scripts/python.exe" >> "$GITHUB_ENV"; fi
+      - name: Check
+        run: bash .github/ci-check.sh
+
+  macos:
+    name: macOS (${{ vars.CI_RUNNERS == 'hosted' && 'hosted' || 'self-hosted mini' }}) / runner Python
+    # Repo variable CI_RUNNERS=hosted (public repos): GitHub-hosted macos-latest.
+    # Unset (private repos): the self-hosted mini, which never runs code from
+    # forks. No secrets, no pull_request_target.
+    if: >-
+      vars.CI_RUNNERS == 'hosted' ||
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.CI_RUNNERS == 'hosted' && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64","mini-macos"]') }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Create venv in the job workspace (no global installs)
+        run: |
+          python3 -c 'import sys; assert sys.version_info >= (3, 10), sys.version'
+          python3 -m venv "$RUNNER_TEMP/rfs-venv"
+          echo "PY=$RUNNER_TEMP/rfs-venv/bin/python" >> "$GITHUB_ENV"
+      - name: Check
+        run: bash .github/ci-check.sh
