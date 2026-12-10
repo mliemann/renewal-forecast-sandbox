@@ -46,7 +46,7 @@
   METHODS.forEach(function (m) { option($('method'), m, LABELS[m]); });
   option($('compare'), '', 'Nothing');
   METHODS.forEach(function (m) { option($('compare'), m, LABELS[m]); });
-  SEGMENTS.forEach(function (s) { option($('segment'), s, s === 'All' ? 'All segments' : s); });
+  SEGMENTS.forEach(function (s) { option($('segment'), s, s === 'All' ? 'All customer sizes' : s); });
   $('method').value = 'health_weighted';
   $('compare').value = 'naive';
 
@@ -160,7 +160,7 @@
       cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i));
       var parts = [];
       series.forEach(function (s) { parts.push(s.name + ' ' + pct(s.values[i])); });
-      if (band) parts.push('band ' + pct(band[i][metric + '_low']) + '–' + pct(band[i][metric + '_high']));
+      if (band) parts.push('range ' + pct(band[i][metric + '_low']) + ' to ' + pct(band[i][metric + '_high']));
       $(metric + '-readout').textContent = QLABEL[i] + ': ' + parts.join('  ·  ');
     }
     QUARTERS.forEach(function (_, i) {
@@ -192,14 +192,14 @@
     if (band) {
       var li = document.createElement('li');
       li.innerHTML = '<span class="swatch band" aria-hidden="true"></span>';
-      li.appendChild(document.createTextNode('P10 commit to P90 best case'));
+      li.appendChild(document.createTextNode('Likely range, P10 (pessimistic) to P90 (optimistic)'));
       legend.appendChild(li);
     }
 
     /* table view */
     var head = '<tr><th scope="col">Quarter</th>' + series.map(function (s) {
       return '<th scope="col">' + s.name + '</th>'; }).join('') +
-      (band ? '<th scope="col">P10</th><th scope="col">P90</th>' : '') + '</tr>';
+      (band ? '<th scope="col">Pessimistic <small>(P10)</small></th><th scope="col">Optimistic <small>(P90)</small></th>' : '') + '</tr>';
     var body = QUARTERS.map(function (q, i) {
       return '<tr><th scope="row">' + QLABEL[i] + '</th>' + series.map(function (s) {
         return '<td>' + pct(s.values[i]) + '</td>'; }).join('') +
@@ -216,6 +216,11 @@
   }
 
   /* ---- error table and tiles ---- */
+  var ERROR_HEADS =
+    '<th scope="col" title="Mean absolute error on GRR, in percentage points">GRR average miss <small>(MAE)</small></th>' +
+    '<th scope="col" title="Forecast minus actual GRR: positive means too optimistic">GRR runs high or low <small>(bias)</small></th>' +
+    '<th scope="col" title="Mean absolute error on NRR, in percentage points">NRR average miss <small>(MAE)</small></th>' +
+    '<th scope="col" title="Forecast minus actual NRR: positive means too optimistic">NRR runs high or low <small>(bias)</small></th>';
   function errors(method, seg) {
     var g = 0, gb = 0, n = 0, nb = 0, inside = 0, banded = 0;
     QUARTERS.forEach(function (_, i) {
@@ -240,26 +245,27 @@
       return rows.reduce(function (a, b) { return Math.abs(b.e[key]) < Math.abs(a.e[key]) ? b : a; }).m;
     };
     var bg = best('grrMae'), bn = best('nrrMae');
-    var html = '<table><caption>Walk-forward, ' + QLABEL[0] + ' to ' + QLABEL[QLABEL.length - 1] +
-      ', ' + (seg === 'All' ? 'all segments' : seg) + '. Bias is forecast minus actual: positive means too optimistic. ' +
-      'Lowest error in each column is marked.</caption><thead><tr><th scope="col">Method</th>' +
-      '<th scope="col">GRR MAE</th><th scope="col">GRR bias</th><th scope="col">NRR MAE</th>' +
-      '<th scope="col">NRR bias</th><th scope="col">Band coverage</th></tr></thead><tbody>';
+    var html = '<table><caption>' + QLABEL[0] + ' to ' + QLABEL[QLABEL.length - 1] + ', ' +
+      (seg === 'All' ? 'all customer sizes' : seg) + ', each quarter forecast from earlier quarters only (walk-forward). ' +
+      'Misses are in percentage points (pp). Positive bias means the forecast ran too high. ' +
+      'The smallest miss in each column is marked.</caption><thead><tr><th scope="col">Method</th>' +
+      ERROR_HEADS + '<th scope="col" title="Share of quarters where actual NRR landed between P10 and P90">' +
+      'Actual inside range <small>(band coverage)</small></th></tr></thead><tbody>';
     rows.forEach(function (r) {
       html += '<tr><th scope="row">' + LABELS[r.m] + '</th>' +
         '<td' + (r.m === bg ? ' class="best"' : '') + '>' + r.e.grrMae.toFixed(2) + ' pp' + (r.m === bg ? ' (lowest)' : '') + '</td>' +
         '<td>' + pp(r.e.grrBias) + '</td>' +
         '<td' + (r.m === bn ? ' class="best"' : '') + '>' + r.e.nrrMae.toFixed(2) + ' pp' + (r.m === bn ? ' (lowest)' : '') + '</td>' +
         '<td>' + pp(r.e.nrrBias) + '</td>' +
-        '<td>' + (r.e.coverage === null ? '–' : pct(r.e.coverage, 0)) + '</td></tr>';
+        '<td>' + (r.e.coverage === null ? 'n/a' : pct(r.e.coverage, 0)) + '</td></tr>';
     });
     $('error-table').innerHTML = html + '</tbody></table>';
 
     var e = errors(method, seg);
     var tiles = [
-      ['NRR error', e.nrrMae.toFixed(1) + ' pp', 'Mean absolute error of ' + LABELS[method] + ' on NRR.'],
-      ['NRR bias', pp(e.nrrBias), e.nrrBias < 0 ? 'Too pessimistic on average.' : 'Too optimistic on average.'],
-      ['GRR error', e.grrMae.toFixed(1) + ' pp', 'Mean absolute error on GRR.']
+      ['Average miss on NRR', e.nrrMae.toFixed(1) + ' pp', 'How far ' + LABELS[method] + ' missed actual NRR, on average (MAE).'],
+      ['NRR runs high or low', pp(e.nrrBias), e.nrrBias < 0 ? 'Ran low on average: too pessimistic (bias).' : 'Ran high on average: too optimistic (bias).'],
+      ['Average miss on GRR', e.grrMae.toFixed(1) + ' pp', 'How far the same method missed actual GRR, on average (MAE).']
     ];
     $('tiles').innerHTML = tiles.map(function (t) {
       return '<div class="frame"><p class="kicker">' + t[0] + '</p><p class="metric">' + t[1] +
@@ -270,12 +276,14 @@
   function drawSweep() {
     var s = DATA.sweep;
     if (!s) { $('robust-text').textContent = 'Seed sweep was skipped for this run.'; return; }
-    $('robust-text').textContent = 'The same backtest on ' + s.seeds + ' other synthetic books (seeds 1–' + s.seeds +
-      ', all segments). Health-weighted has the lower NRR error in ' + pct(s.health_beats_naive_nrr, 0) +
-      ' of them. One book is an anecdote; this checks the method, not the draw.';
-    var html = '<table><thead><tr><th scope="col">Method</th><th scope="col">Seed-quarters</th>' +
-      '<th scope="col">GRR MAE</th><th scope="col">GRR bias</th><th scope="col">NRR MAE</th>' +
-      '<th scope="col">NRR bias</th></tr></thead><tbody>';
+    $('sweep-count').textContent = String(s.seeds) + ' other';
+    $('robust-text').textContent = 'The same test, rerun on ' + s.seeds + ' other made-up books (seeds 1 to ' + s.seeds +
+      ', all customer sizes). ' + LABELS.health_weighted + ' has the smaller NRR miss in ' + pct(s.health_beats_naive_nrr, 0) +
+      ' of them. One book could be luck; this checks the method, not the draw. The simulation is left out here because ' +
+      'its middle result tracks the health-weighted forecast.';
+    var html = '<table><thead><tr><th scope="col">Method</th>' +
+      '<th scope="col" title="Seeds times forecast quarters">Quarters tested <small>(seed-quarters)</small></th>' +
+      ERROR_HEADS + '</tr></thead><tbody>';
     s.summary.forEach(function (r) {
       html += '<tr><th scope="row">' + LABELS[r.method] + '</th><td>' + r.quarters + '</td><td>' +
         r.grr_mae_pp.toFixed(2) + ' pp</td><td>' + pp(r.grr_bias_pp) + '</td><td>' +

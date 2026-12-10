@@ -70,3 +70,12 @@ def test_page_render_is_deterministic(built):
     data, html = built
     assert render(data) == html
     assert "\r\n" not in html
+
+
+def test_page_explains_itself_in_plain_language(built):
+    _, html = built
+    for heading in ("What you're looking at", "Why it matters", "What it solves"):
+        assert f"<h2>{heading}</h2>" in html
+    assert "What the numbers mean" in html
+    assert "<dl>" in html and "<dt>GRR" in html and "<dt>NRR" in html
+    assert "not real company or customer figures" in html

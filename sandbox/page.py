@@ -19,9 +19,9 @@ from sandbox.metrics import ALL, by_quarter_segment
 SITE_DIR = Path(__file__).resolve().parent / "site"
 METHOD_ORDER = ("naive", "health_weighted", "scenario_p50")
 LABELS = {
-    "naive": "Naive trailing rate",
+    "naive": "Recent quarters (naive)",
     "health_weighted": "Health-weighted",
-    "scenario_p50": "Scenario P50",
+    "scenario_p50": "Health simulation (P50)",
 }
 
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Renewal forecast sandbox</title>
-<meta name="description" content="Forecast GRR and NRR from renewals on synthetic data, and hold every forecast to account against the actual.">
+<meta name="description" content="Forecast GRR and NRR three ways, then score every forecast against what actually renewed, misses included. Synthetic data.">
 <script>
 /* Theme: follow the system; a saved toggle choice overrides it. */
 (function () {
@@ -317,6 +317,17 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
 .grid.tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 .controls .button { justify-self: start; }
 
+/* Plain-language intro, glossary and in-place term hints. */
+.plain-intro { margin-top: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.plain-intro h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+.plain-intro p { margin: 0; }
+.glossary { margin-top: 1.25rem; }
+.glossary dl { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: 0.4rem 1.25rem; margin: 0; }
+.glossary dt { font-weight: 700; }
+.glossary dd { margin: 0; color: var(--text-secondary); }
+@media (max-width: 40rem) { .glossary dl { grid-template-columns: 1fr; } .glossary dd { margin-bottom: 0.5rem; } }
+.section-intro { color: var(--text-secondary); max-width: 44rem; margin: -0.5rem 0 1.25rem; }
+main small { font-size: 0.8em; font-weight: 400; color: var(--text-secondary); letter-spacing: 0; text-transform: none; }
 </style>
 </head>
 <body>
@@ -335,16 +346,56 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
 
 <main id="main">
   <section aria-labelledby="intro-title" style="margin-top:2rem">
-    <p class="kicker">Governed forecasting, synthetic data</p>
-    <h1 id="intro-title">Forecast vs actual, every quarter</h1>
-    <p class="lead">Three ways to forecast gross and net revenue retention from the renewals coming up,
-      each scored walk-forward against what actually happened. Every account and dollar here is synthetic
-      (seed <span data-fill="seed"></span>, <span data-fill="accounts"></span> fictional accounts,
-      <span data-fill="renewals"></span> renewals).</p>
+    <p class="kicker">Renewal forecasting, made-up data</p>
+    <h1 id="intro-title">Where will retention land this quarter?</h1>
+    <p class="lead">Three ways to forecast how much renewal revenue a software company keeps, each one checked
+      against what actually renewed, misses included. Every account and dollar here is made up (synthetic):
+      seed <span data-fill="seed"></span>, <span data-fill="accounts"></span> fictional accounts,
+      <span data-fill="renewals"></span> renewals. Shows the method, not real company or customer figures.</p>
+    <div class="grid plain-intro">
+      <div class="frame">
+        <h2>What you're looking at</h2>
+        <p>A made-up book of customer accounts renewing over eight quarters. For each quarter, three methods
+           forecast how much revenue is kept, using only earlier quarters. Then the page shows how far off
+           each forecast was.</p>
+      </div>
+      <div class="frame">
+        <h2>Why it matters</h2>
+        <p>Retention forecasts set targets, hiring and what leaders promise. A forecast that is never checked
+           against the result can run too high or too low for quarters before anyone notices.</p>
+      </div>
+      <div class="frame">
+        <h2>What it solves</h2>
+        <p>It shows which forecast to trust, how far off it usually is, and whether it tends to run high or low.
+           The same test is rerun on <span id="sweep-count">other</span> made-up books, so one lucky result
+           cannot decide the answer.</p>
+      </div>
+    </div>
+    <div class="frame glossary">
+      <p class="kicker">What the numbers mean</p>
+      <dl>
+        <dt>GRR <small>(gross revenue retention)</small></dt>
+        <dd>Share of the money up for renewal that was kept, counting losses only. It tops out at 100%.</dd>
+        <dt>NRR <small>(net revenue retention)</small></dt>
+        <dd>The same, but upsells count too, so it can go above 100%.</dd>
+        <dt>P10 / P50 / P90</dt>
+        <dd>Pessimistic, likely and optimistic outcomes from the simulation. The shaded range runs from P10 to P90.</dd>
+        <dt>Average miss <small>(MAE, mean absolute error)</small></dt>
+        <dd>How far a forecast was from the actual, on average, ignoring direction.</dd>
+        <dt>Runs high or low <small>(bias)</small></dt>
+        <dd>Forecast minus actual, averaged. Positive means too optimistic, negative means too pessimistic.</dd>
+        <dt>pp <small>(percentage points)</small></dt>
+        <dd>The gap between two percentages: 94% against 92% is a 2 pp miss.</dd>
+        <dt>Actual inside range <small>(band coverage)</small></dt>
+        <dd>Share of quarters where the real NRR landed between P10 and P90.</dd>
+      </dl>
+    </div>
   </section>
 
   <section aria-labelledby="controls-title">
     <div class="section-title"><span class="numeral" aria-hidden="true">I</span><h2 id="controls-title">Choose a view</h2></div>
+    <p class="section-intro">Pick a forecast method, a second one to compare it with, and a customer size. The two
+       sliders ask &ldquo;what if&rdquo;: make losses bigger or upsells smaller, and every chart and table below moves.</p>
     <form class="frame controls" id="controls" onsubmit="return false">
       <div class="control">
         <label for="method">Forecast method</label>
@@ -355,17 +406,17 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
         <select id="compare"></select>
       </div>
       <div class="control">
-        <label for="segment">Segment</label>
+        <label for="segment">Customer size <small>(segment)</small></label>
         <select id="segment"></select>
       </div>
       <div class="control">
-        <label for="stress">Churn stress</label>
-        <input id="stress" type="range" min="0" max="50" step="5" value="0" aria-describedby="stress-out">
+        <label for="stress">Extra losses <small>(churn stress)</small></label>
+        <input id="stress" title="Raise forecast losses from customers who leave or cut back" type="range" min="0" max="50" step="5" value="0" aria-describedby="stress-out">
         <output id="stress-out" for="stress">+0%</output>
       </div>
       <div class="control">
-        <label for="haircut">Expansion haircut</label>
-        <input id="haircut" type="range" min="0" max="50" step="5" value="0" aria-describedby="haircut-out">
+        <label for="haircut">Smaller upsells <small>(expansion haircut)</small></label>
+        <input id="haircut" title="Shrink forecast upsells from customers who grow" type="range" min="0" max="50" step="5" value="0" aria-describedby="haircut-out">
         <output id="haircut-out" for="haircut">-0%</output>
       </div>
       <button class="button" type="button" id="reset">Reset</button>
@@ -373,28 +424,32 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
   </section>
 
   <section aria-labelledby="charts-title">
-    <div class="section-title"><span class="numeral" aria-hidden="true">II</span><h2 id="charts-title">Forecast vs actual</h2></div>
+    <div class="section-title"><span class="numeral" aria-hidden="true">II</span><h2 id="charts-title">Forecast against what actually renewed</h2></div>
+    <p class="section-intro">The squares are what actually renewed each quarter. The lines are what each method
+       forecast beforehand. Pick the health simulation to see a shaded range, from pessimistic (P10) to optimistic (P90).</p>
     <div class="grid">
       <figure class="frame chart" style="margin:0">
-        <h3 id="grr-title">Gross revenue retention</h3>
+        <h3 id="grr-title">Money kept, losses only <small>(GRR, gross revenue retention)</small></h3>
         <div id="grr-chart"></div>
         <ul class="legend" id="grr-legend"></ul>
         <p class="readout" id="grr-readout" aria-live="polite"></p>
         <details><summary>Show the numbers</summary><div class="table-wrap" id="grr-table"></div></details>
       </figure>
       <figure class="frame chart" style="margin:0">
-        <h3 id="nrr-title">Net revenue retention</h3>
+        <h3 id="nrr-title">Money kept, upsells included <small>(NRR, net revenue retention)</small></h3>
         <div id="nrr-chart"></div>
         <ul class="legend" id="nrr-legend"></ul>
         <p class="readout" id="nrr-readout" aria-live="polite"></p>
         <details><summary>Show the numbers</summary><div class="table-wrap" id="nrr-table"></div></details>
       </figure>
     </div>
-    <p class="lead" style="font-size:1rem;margin-top:1rem">Charts are keyboard-usable: focus one and use the arrow keys to step through quarters.</p>
+    <p class="lead" style="font-size:1rem;margin-top:1rem">Hover a chart to read each quarter. With a keyboard, focus a chart and use the arrow keys.</p>
   </section>
 
   <section aria-labelledby="error-title">
-    <div class="section-title"><span class="numeral" aria-hidden="true">III</span><h2 id="error-title">Backtest error</h2></div>
+    <div class="section-title"><span class="numeral" aria-hidden="true">III</span><h2 id="error-title">How far off each forecast was <small>(backtest error)</small></h2></div>
+    <p class="section-intro">Each quarter was forecast using only earlier quarters, then compared with what actually
+       renewed. Smaller misses are better. A bias near zero means the method does not lean high or low.</p>
     <div class="grid tiles" id="tiles"></div>
     <div class="frame" style="margin-top:1.25rem">
       <div class="table-wrap" id="error-table"></div>
@@ -402,7 +457,7 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
   </section>
 
   <section aria-labelledby="robust-title">
-    <div class="section-title"><span class="numeral" aria-hidden="true">IV</span><h2 id="robust-title">Not one lucky seed</h2></div>
+    <div class="section-title"><span class="numeral" aria-hidden="true">IV</span><h2 id="robust-title">Not one lucky draw</h2></div>
     <div class="frame">
       <p id="robust-text"></p>
       <div class="table-wrap" id="sweep-table"></div>
@@ -410,27 +465,31 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
   </section>
 
   <section aria-labelledby="method-title">
-    <div class="section-title"><span class="numeral" aria-hidden="true">V</span><h2 id="method-title">Method</h2></div>
+    <div class="section-title"><span class="numeral" aria-hidden="true">V</span><h2 id="method-title">How it works <small>(method)</small></h2></div>
     <div class="grid">
       <div class="frame">
         <p class="kicker">Definitions</p>
-        <p><strong>GRR</strong> = (start &minus; churn &minus; contraction) / start, capped at 100%.<br>
+        <p>Both rates are measured in dollars, over the yearly revenue (ARR) up for renewal in the quarter.<br>
+           <strong>GRR</strong> = (start &minus; churn &minus; contraction) / start, capped at 100%.<br>
            <strong>NRR</strong> = (start &minus; churn &minus; contraction + expansion) / start.<br>
-           Dollar-weighted over the ARR up for renewal in the quarter.</p>
+           Churn is a customer leaving, contraction is a customer paying less, expansion is an upsell.</p>
       </div>
       <div class="frame">
-        <p class="kicker">Walk-forward, no lookahead</p>
-        <p>Each quarter is forecast from earlier quarters only. The upcoming renewals reach a forecast as a
-           record type with no outcome fields, and a test rewrites every future outcome to prove the forecast does not move.</p>
+        <p class="kicker">No peeking <small>(walk-forward)</small></p>
+        <p>Each quarter is forecast from earlier quarters only. The upcoming renewals reach a forecast with no
+           outcome fields at all, and a test rewrites every future outcome to prove the forecast does not move.</p>
       </div>
       <div class="frame">
         <p class="kicker">Three methods</p>
-        <p><strong>Naive</strong>: trailing four-quarter rates per segment.
-           <strong>Health-weighted</strong>: per-account outcome odds by segment and health band, calibrated on the past.
-           <strong>Scenario</strong>: Monte Carlo on those odds; P10 commit to P90 best case.</p>
+        <p><strong>Recent quarters <small>(naive)</small></strong>: each customer size's loss and upsell
+           rates over up to the last four quarters, applied to the money now up for renewal.<br>
+           <strong>Health-weighted</strong>: each account gets odds of leaving,
+           cutting back or growing from its customer size and health score band, learned from past quarters.<br>
+           <strong>Health simulation <small>(scenario, Monte Carlo)</small></strong>: plays out those odds
+           2,000 times. P50 is the middle result; P10 to P90 is the pessimistic to optimistic range.</p>
       </div>
       <div class="frame">
-        <p class="kicker">Synthetic only</p>
+        <p class="kicker">Made-up data only</p>
         <p>A fixed seed generates every account, signal and outcome. No data file is committed; rerun
            <code>python -m sandbox run --seed 42</code> to rebuild this page.</p>
       </div>
@@ -444,7 +503,7 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
      <a href="https://marlonliemann.com">marlonliemann.com</a>. Synthetic data, MIT licensed.</p>
 </footer>
 
-<script type="application/json" id="data">{"accounts":1100,"actual":{"All":[{"grr":0.921027,"nrr":1.015745,"quarter":3},{"grr":0.953992,"nrr":1.072228,"quarter":4},{"grr":0.930776,"nrr":1.117372,"quarter":5},{"grr":0.927862,"nrr":1.101045,"quarter":6},{"grr":0.941052,"nrr":1.063157,"quarter":7},{"grr":0.94678,"nrr":1.088085,"quarter":8}],"Enterprise":[{"grr":0.945727,"nrr":1.040751,"quarter":3},{"grr":0.97992,"nrr":1.102563,"quarter":4},{"grr":0.929095,"nrr":1.138069,"quarter":5},{"grr":0.924094,"nrr":1.133019,"quarter":6},{"grr":0.967837,"nrr":1.102053,"quarter":7},{"grr":0.969357,"nrr":1.122536,"quarter":8}],"Mid-Market":[{"grr":0.890367,"nrr":0.98957,"quarter":3},{"grr":0.879033,"nrr":0.991815,"quarter":4},{"grr":0.959304,"nrr":1.120606,"quarter":5},{"grr":0.968921,"nrr":1.050672,"quarter":6},{"grr":0.909226,"nrr":1.015026,"quarter":7},{"grr":0.885207,"nrr":0.992858,"quarter":8}],"SMB":[{"grr":0.85817,"nrr":0.934645,"quarter":3},{"grr":0.926991,"nrr":1.019961,"quarter":4},{"grr":0.847942,"nrr":0.956347,"quarter":5},{"grr":0.83867,"nrr":0.92622,"quarter":6},{"grr":0.848253,"nrr":0.935085,"quarter":7},{"grr":0.893831,"nrr":1.010786,"quarter":8}]},"forecasts":{"health_weighted":{"All":[{"churn":939126.341297,"contraction":465586.362722,"expansion":2997259.396857,"grr":0.934483,"grr_high":null,"grr_low":null,"nrr":1.074277,"nrr_high":null,"nrr_low":null,"quarter":3,"start":21440500.0},{"churn":910838.694221,"contraction":599277.56599,"expansion":3257314.428776,"grr":0.936209,"grr_high":null,"grr_low":null,"nrr":1.073806,"nrr_high":null,"nrr_low":null,"quarter":4,"start":23673000.0},{"churn":803321.183867,"contraction":491907.157572,"expansion":3038053.225174,"grr":0.940224,"grr_high":null,"grr_low":null,"nrr":1.080433,"nrr_high":null,"nrr_low":null,"quarter":5,"start":21667947.0},{"churn":1001591.525904,"contraction":629402.866827,"expansion":3064803.062837,"grr":0.933319,"grr_high":null,"grr_low":null,"nrr":1.058619,"nrr_high":null,"nrr_low":null,"quarter":6,"start":24459613.0},{"churn":818355.159376,"contraction":512258.763469,"expansion":3638722.165125,"grr":0.943908,"grr_high":null,"grr_low":null,"nrr":1.097298,"nrr_high":null,"nrr_low":null,"quarter":7,"start":23722087.0},{"churn":938317.326671,"contraction":662621.136093,"expansion":4057844.07392,"grr":0.941922,"grr_high":null,"grr_low":null,"nrr":1.08913,"nrr_high":null,"nrr_low":null,"quarter":8,"start":27565363.0}],"Enterprise":[{"churn":387968.086099,"contraction":260786.885888,"expansion":2069349.101021,"grr":0.949903,"grr_high":null,"grr_low":null,"nrr":1.109698,"nrr_high":null,"nrr_low":null,"quarter":3,"start":12950000.0},{"churn":462228.424125,"contraction":414822.351496,"expansion":2471670.956418,"grr":0.947573,"grr_high":null,"grr_low":null,"nrr":1.095321,"nrr_high":null,"nrr_low":null,"quarter":4,"start":16729000.0},{"churn":272694.880357,"contraction":289584.546442,"expansion":2125939.811132,"grr":0.958567,"grr_high":null,"grr_low":null,"nrr":1.115222,"nrr_high":null,"nrr_low":null,"quarter":5,"start":13570792.0},{"churn":538403.154567,"contraction":458954.322455,"expansion":2272237.700105,"grr":0.943035,"grr_high":null,"grr_low":null,"nrr":1.072816,"nrr_high":null,"nrr_low":null,"quarter":6,"start":17508345.0},{"churn":250692.048422,"contraction":301445.339779,"expansion":2689650.708666,"grr":0.962993,"grr_high":null,"grr_low":null,"nrr":1.143268,"nrr_high":null,"nrr_low":null,"quarter":7,"start":14919726.0},{"churn":474768.867079,"contraction":494116.659601,"expansion":3155551.607298,"grr":0.951462,"grr_high":null,"grr_low":null,"nrr":1.109545,"nrr_high":null,"nrr_low":null,"quarter":8,"start":19961281.0}],"Mid-Market":[{"churn":313824.457835,"contraction":142580.182041,"expansion":773856.217373,"grr":0.931275,"grr_high":null,"grr_low":null,"nrr":1.047802,"nrr_high":null,"nrr_low":null,"quarter":3,"start":6641000.0},{"churn":262023.991396,"contraction":125831.007923,"expansion":613917.311313,"grr":0.924468,"grr_high":null,"grr_low":null,"nrr":1.044024,"nrr_high":null,"nrr_low":null,"quarter":4,"start":5135000.0},{"churn":344956.062061,"contraction":147952.049495,"expansion":742306.276737,"grr":0.920853,"grr_high":null,"grr_low":null,"nrr":1.040046,"nrr_high":null,"nrr_low":null,"quarter":5,"start":6227773.0},{"churn":286318.208734,"contraction":123235.27553,"expansion":639481.210194,"grr":0.922234,"grr_high":null,"grr_low":null,"nrr":1.043658,"nrr_high":null,"nrr_low":null,"quarter":6,"start":5266509.0},{"churn":355550.025998,"contraction":159255.581612,"expansion":773372.005209,"grr":0.924766,"grr_high":null,"grr_low":null,"nrr":1.037787,"nrr_high":null,"nrr_low":null,"quarter":7,"start":6842735.0},{"churn":238556.392964,"contraction":114598.098136,"expansion":712829.003132,"grr":0.936625,"grr_high":null,"grr_low":null,"nrr":1.064545,"nrr_high":null,"nrr_low":null,"quarter":8,"start":5572472.0}],"SMB":[{"churn":237333.797362,"contraction":62219.294793,"expansion":154054.078464,"grr":0.838036,"grr_high":null,"grr_low":null,"nrr":0.921331,"nrr_high":null,"nrr_low":null,"quarter":3,"start":1849500.0},{"churn":186586.2787,"contraction":58624.206571,"expansion":171726.161045,"grr":0.86445,"grr_high":null,"grr_low":null,"nrr":0.959378,"nrr_high":null,"nrr_low":null,"quarter":4,"start":1809000.0},{"churn":185670.24145,"contraction":54370.561635,"expansion":169807.137305,"grr":0.871593,"grr_high":null,"grr_low":null,"nrr":0.962429,"nrr_high":null,"nrr_low":null,"quarter":5,"start":1869382.0},{"churn":176870.162604,"contraction":47213.268842,"expansion":153084.152538,"grr":0.866994,"grr_high":null,"grr_low":null,"nrr":0.957858,"nrr_high":null,"nrr_low":null,"quarter":6,"start":1684759.0},{"churn":212113.084955,"contraction":51557.842078,"expansion":175699.45125,"grr":0.865448,"grr_high":null,"grr_low":null,"nrr":0.955108,"nrr_high":null,"nrr_low":null,"quarter":7,"start":1959626.0},{"churn":224992.066628,"contraction":53906.378356,"expansion":189463.46349,"grr":0.86272,"grr_high":null,"grr_low":null,"nrr":0.955978,"nrr_high":null,"nrr_low":null,"quarter":8,"start":2031610.0}]},"naive":{"All":[{"churn":672492.476577,"contraction":456751.526604,"expansion":2819131.048013,"grr":0.947331,"grr_high":null,"grr_low":null,"nrr":1.078818,"nrr_high":null,"nrr_low":null,"quarter":3,"start":21440500.0},{"churn":711541.276675,"contraction":671492.822639,"expansion":2861513.019953,"grr":0.941578,"grr_high":null,"grr_low":null,"nrr":1.062454,"nrr_high":null,"nrr_low":null,"quarter":4,"start":23673000.0},{"churn":699845.893427,"contraction":574597.497859,"expansion":2570843.043449,"grr":0.941183,"grr_high":null,"grr_low":null,"nrr":1.05983,"nrr_high":null,"nrr_low":null,"quarter":5,"start":21667947.0},{"churn":894648.572298,"contraction":490810.094353,"expansion":3205572.000402,"grr":0.943357,"grr_high":null,"grr_low":null,"nrr":1.074413,"nrr_high":null,"nrr_low":null,"quarter":6,"start":24459613.0},{"churn":1021512.614098,"contraction":573832.789402,"expansion":3365898.913304,"grr":0.932749,"grr_high":null,"grr_low":null,"nrr":1.074637,"nrr_high":null,"nrr_low":null,"quarter":7,"start":23722087.0},{"churn":1042562.775737,"contraction":613529.37004,"expansion":4197689.190561,"grr":0.939921,"grr_high":null,"grr_low":null,"nrr":1.092203,"nrr_high":null,"nrr_low":null,"quarter":8,"start":27565363.0}],"Enterprise":[{"churn":225367.164962,"contraction":271897.115132,"expansion":1862391.070024,"grr":0.961601,"grr_high":null,"grr_low":null,"nrr":1.105415,"nrr_high":null,"nrr_low":null,"quarter":3,"start":12950000},{"churn":259326.71981,"contraction":469801.265357,"expansion":2139225.147877,"grr":0.956415,"grr_high":null,"grr_low":null,"nrr":1.084291,"nrr_high":null,"nrr_low":null,"quarter":4,"start":16729000},{"churn":147937.762711,"contraction":348877.930366,"expansion":1714297.497903,"grr":0.963391,"grr_high":null,"grr_low":null,"nrr":1.089713,"nrr_high":null,"nrr_low":null,"quarter":5,"start":13570792},{"churn":399306.887868,"contraction":321448.229691,"expansion":2411375.828419,"grr":0.958834,"grr_high":null,"grr_low":null,"nrr":1.096561,"nrr_high":null,"nrr_low":null,"quarter":6,"start":17508345},{"churn":454608.610178,"contraction":363101.180084,"expansion":2400622.897585,"grr":0.945193,"grr_high":null,"grr_low":null,"nrr":1.106095,"nrr_high":null,"nrr_low":null,"quarter":7,"start":14919726},{"churn":541394.286454,"contraction":447320.084421,"expansion":3356603.271014,"grr":0.950468,"grr_high":null,"grr_low":null,"nrr":1.118624,"nrr_high":null,"nrr_low":null,"quarter":8,"start":19961281}],"Mid-Market":[{"churn":242865.504735,"contraction":124296.959601,"expansion":802903.322889,"grr":0.944713,"grr_high":null,"grr_low":null,"nrr":1.065614,"nrr_high":null,"nrr_low":null,"quarter":3,"start":6641000},{"churn":260051.00501,"contraction":135713.769542,"expansion":576162.993602,"grr":0.922928,"grr_high":null,"grr_low":null,"nrr":1.035131,"nrr_high":null,"nrr_low":null,"quarter":4,"start":5135000},{"churn":379514.781702,"contraction":165155.076095,"expansion":699629.25852,"grr":0.912542,"grr_high":null,"grr_low":null,"nrr":1.024882,"nrr_high":null,"nrr_low":null,"quarter":5,"start":6227773},{"churn":320514.123785,"contraction":123890.513907,"expansion":646640.619329,"grr":0.915617,"grr_high":null,"grr_low":null,"nrr":1.0384,"nrr_high":null,"nrr_low":null,"quarter":6,"start":5266509},{"churn":355424.756894,"contraction":163981.348793,"expansion":786019.590208,"grr":0.924094,"grr_high":null,"grr_low":null,"nrr":1.038963,"nrr_high":null,"nrr_low":null,"quarter":7,"start":6842735},{"churn":269076.225967,"contraction":124887.192942,"expansion":650071.881365,"grr":0.929302,"grr_high":null,"grr_low":null,"nrr":1.04596,"nrr_high":null,"nrr_low":null,"quarter":8,"start":5572472}],"SMB":[{"churn":204259.80688,"contraction":60557.451871,"expansion":153836.6551,"grr":0.856817,"grr_high":null,"grr_low":null,"nrr":0.939994,"nrr_high":null,"nrr_low":null,"quarter":3,"start":1849500},{"churn":192163.551854,"contraction":65977.787741,"expansion":146124.878474,"grr":0.857302,"grr_high":null,"grr_low":null,"nrr":0.938078,"nrr_high":null,"nrr_low":null,"quarter":4,"start":1809000},{"churn":172393.349014,"contraction":60564.491398,"expansion":156916.287026,"grr":0.875382,"grr_high":null,"grr_low":null,"nrr":0.959323,"nrr_high":null,"nrr_low":null,"quarter":5,"start":1869382},{"churn":174827.560645,"contraction":45471.350755,"expansion":147555.552654,"grr":0.86924,"grr_high":null,"grr_low":null,"nrr":0.956823,"nrr_high":null,"nrr_low":null,"quarter":6,"start":1684759},{"churn":211479.247026,"contraction":46750.260525,"expansion":179256.42551,"grr":0.868225,"grr_high":null,"grr_low":null,"nrr":0.9597,"nrr_high":null,"nrr_low":null,"quarter":7,"start":1959626},{"churn":232092.263317,"contraction":41322.092676,"expansion":191014.038183,"grr":0.86542,"grr_high":null,"grr_low":null,"nrr":0.959441,"nrr_high":null,"nrr_low":null,"quarter":8,"start":2031610}]},"scenario_p50":{"All":[{"churn":880092.788262,"contraction":437932.657936,"expansion":2964084.110546,"grr":0.938526,"grr_high":0.960661,"grr_low":0.903133,"nrr":1.076773,"nrr_high":1.117544,"nrr_low":1.03242,"quarter":3,"start":21440500.0},{"churn":881245.012523,"contraction":577424.051137,"expansion":3213807.117712,"grr":0.938383,"grr_high":0.960248,"grr_low":0.907155,"nrr":1.074141,"nrr_high":1.112803,"nrr_low":1.033741,"quarter":4,"start":23673000.0},{"churn":762617.365563,"contraction":462338.636984,"expansion":2994248.676656,"grr":0.943467,"grr_high":0.961879,"grr_low":0.914181,"nrr":1.081655,"nrr_high":1.11597,"nrr_low":1.042723,"quarter":5,"start":21667947.0},{"churn":966981.224957,"contraction":595174.043395,"expansion":3016035.972536,"grr":0.936133,"grr_high":0.959764,"grr_low":0.901629,"nrr":1.05944,"nrr_high":1.101068,"nrr_low":1.015687,"quarter":6,"start":24459613.0},{"churn":757407.464584,"contraction":473726.348352,"expansion":3623281.711062,"grr":0.948102,"grr_high":0.964959,"grr_low":0.918976,"nrr":1.100841,"nrr_high":1.137589,"nrr_low":1.056922,"quarter":7,"start":23722087.0},{"churn":891889.321769,"contraction":626199.509804,"expansion":4073192.654575,"grr":0.944928,"grr_high":0.964861,"grr_low":0.917097,"nrr":1.092693,"nrr_high":1.126714,"nrr_low":1.050442,"quarter":8,"start":27565363.0}],"Enterprise":[{"churn":331128.225708,"contraction":224165.527722,"expansion":2012986.890685,"grr":0.95712,"grr_high":0.989285,"grr_low":0.901329,"nrr":1.112563,"nrr_high":1.177512,"nrr_low":1.042241,"quarter":3,"start":12950000.0},{"churn":435122.518035,"contraction":387372.269574,"expansion":2434065.039787,"grr":0.950834,"grr_high":0.980573,"grr_low":0.909662,"nrr":1.096334,"nrr_high":1.147889,"nrr_low":1.040836,"quarter":4,"start":16729000.0},{"churn":231908.376528,"contraction":244151.324533,"expansion":2076197.42485,"grr":0.96492,"grr_high":0.988871,"grr_low":0.921101,"nrr":1.11791,"nrr_high":1.167938,"nrr_low":1.060359,"quarter":5,"start":13570792.0},{"churn":504757.722466,"contraction":422694.956693,"expansion":2227645.464218,"grr":0.947028,"grr_high":0.978061,"grr_low":0.900154,"nrr":1.074261,"nrr_high":1.12901,"nrr_low":1.015721,"quarter":6,"start":17508345.0},{"churn":201284.466255,"contraction":240094.524821,"expansion":2658043.168166,"grr":0.970416,"grr_high":0.991133,"grr_low":0.92461,"nrr":1.148573,"nrr_high":1.203529,"nrr_low":1.082807,"quarter":7,"start":14919726.0},{"churn":440699.410176,"contraction":449699.930202,"expansion":3146199.805318,"grr":0.955394,"grr_high":0.980298,"grr_low":0.917658,"nrr":1.113009,"nrr_high":1.158679,"nrr_low":1.058016,"quarter":8,"start":19961281.0}],"Mid-Market":[{"churn":308271.506976,"contraction":139473.741141,"expansion":779186.961305,"grr":0.932579,"grr_high":0.959628,"grr_low":0.900682,"nrr":1.049908,"nrr_high":1.085315,"nrr_low":1.008859,"quarter":3,"start":6641000.0},{"churn":253741.403448,"contraction":123358.62628,"expansion":607730.655438,"grr":0.926563,"grr_high":0.958087,"grr_low":0.886014,"nrr":1.044913,"nrr_high":1.087169,"nrr_low":0.995224,"quarter":4,"start":5135000.0},{"churn":336077.135817,"contraction":144906.564871,"expansion":739001.828175,"grr":0.922768,"grr_high":0.953008,"grr_low":0.885598,"nrr":1.04143,"nrr_high":1.08211,"nrr_low":0.995562,"quarter":5,"start":6227773.0},{"churn":282967.087545,"contraction":116743.093967,"expansion":638909.561936,"grr":0.924103,"grr_high":0.957509,"grr_low":0.881249,"nrr":1.045419,"nrr_high":1.089135,"nrr_low":0.994102,"quarter":6,"start":5266509.0},{"churn":342507.344724,"contraction":155938.360583,"expansion":763542.88731,"grr":0.927157,"grr_high":0.956675,"grr_low":0.891426,"nrr":1.038741,"nrr_high":1.079719,"nrr_low":0.995034,"quarter":7,"start":6842735.0},{"churn":223872.204738,"contraction":110650.609405,"expansion":717867.07862,"grr":0.939969,"grr_high":0.966592,"grr_low":0.904543,"nrr":1.068792,"nrr_high":1.106215,"nrr_low":1.022777,"quarter":8,"start":5572472.0}],"SMB":[{"churn":234668.677407,"contraction":62224.648006,"expansion":154229.0397,"grr":0.839474,"grr_high":0.875245,"grr_low":0.799539,"nrr":0.922863,"nrr_high":0.965315,"nrr_low":0.874239,"quarter":3,"start":1849500.0},{"churn":186666.929013,"contraction":57799.436172,"expansion":170699.423239,"grr":0.864861,"grr_high":0.897361,"grr_low":0.826774,"nrr":0.959222,"nrr_high":1.00055,"nrr_low":0.914488,"quarter":4,"start":1809000.0},{"churn":185398.066826,"contraction":53306.847956,"expansion":170179.61564,"grr":0.872308,"grr_high":0.905726,"grr_low":0.833073,"nrr":0.963343,"nrr_high":1.006421,"nrr_low":0.915693,"quarter":5,"start":1869382.0},{"churn":174885.901103,"contraction":46621.224586,"expansion":152809.499288,"grr":0.868523,"grr_high":0.903912,"grr_low":0.828261,"nrr":0.959224,"nrr_high":1.003269,"nrr_low":0.912604,"quarter":6,"start":1684759.0},{"churn":208800.368631,"contraction":51551.12773,"expansion":176232.934382,"grr":0.867142,"grr_high":0.901549,"grr_low":0.828188,"nrr":0.957074,"nrr_high":0.99827,"nrr_low":0.910509,"quarter":7,"start":1959626.0},{"churn":222054.85528,"contraction":53022.7243,"expansion":189740.104945,"grr":0.864601,"grr_high":0.898775,"grr_low":0.826675,"nrr":0.957995,"nrr_high":1.00159,"nrr_low":0.912521,"quarter":8,"start":2031610.0}]}},"labels":{"health_weighted":"Health-weighted","naive":"Naive trailing rate","scenario_p50":"Scenario P50"},"methods":["naive","health_weighted","scenario_p50"],"quarter_labels":["2025-Q3","2025-Q4","2026-Q1","2026-Q2","2026-Q3","2026-Q4"],"quarters":[3,4,5,6,7,8],"renewals":2023,"seed":42,"segments":["All","SMB","Mid-Market","Enterprise"],"sweep":{"health_beats_naive_nrr":0.733333,"seeds":30,"summary":[{"grr_bias_pp":-0.016989,"grr_mae_pp":2.196662,"method":"naive","nrr_band_coverage":null,"nrr_bias_pp":-0.286052,"nrr_mae_pp":3.684656,"quarters":180,"segment":"All"},{"grr_bias_pp":0.101941,"grr_mae_pp":2.035712,"method":"health_weighted","nrr_band_coverage":null,"nrr_bias_pp":-0.105888,"nrr_mae_pp":3.228613,"quarters":180,"segment":"All"}]}}</script>
+<script type="application/json" id="data">{"accounts":1100,"actual":{"All":[{"grr":0.921027,"nrr":1.015745,"quarter":3},{"grr":0.953992,"nrr":1.072228,"quarter":4},{"grr":0.930776,"nrr":1.117372,"quarter":5},{"grr":0.927862,"nrr":1.101045,"quarter":6},{"grr":0.941052,"nrr":1.063157,"quarter":7},{"grr":0.94678,"nrr":1.088085,"quarter":8}],"Enterprise":[{"grr":0.945727,"nrr":1.040751,"quarter":3},{"grr":0.97992,"nrr":1.102563,"quarter":4},{"grr":0.929095,"nrr":1.138069,"quarter":5},{"grr":0.924094,"nrr":1.133019,"quarter":6},{"grr":0.967837,"nrr":1.102053,"quarter":7},{"grr":0.969357,"nrr":1.122536,"quarter":8}],"Mid-Market":[{"grr":0.890367,"nrr":0.98957,"quarter":3},{"grr":0.879033,"nrr":0.991815,"quarter":4},{"grr":0.959304,"nrr":1.120606,"quarter":5},{"grr":0.968921,"nrr":1.050672,"quarter":6},{"grr":0.909226,"nrr":1.015026,"quarter":7},{"grr":0.885207,"nrr":0.992858,"quarter":8}],"SMB":[{"grr":0.85817,"nrr":0.934645,"quarter":3},{"grr":0.926991,"nrr":1.019961,"quarter":4},{"grr":0.847942,"nrr":0.956347,"quarter":5},{"grr":0.83867,"nrr":0.92622,"quarter":6},{"grr":0.848253,"nrr":0.935085,"quarter":7},{"grr":0.893831,"nrr":1.010786,"quarter":8}]},"forecasts":{"health_weighted":{"All":[{"churn":939126.341297,"contraction":465586.362722,"expansion":2997259.396857,"grr":0.934483,"grr_high":null,"grr_low":null,"nrr":1.074277,"nrr_high":null,"nrr_low":null,"quarter":3,"start":21440500.0},{"churn":910838.694221,"contraction":599277.56599,"expansion":3257314.428776,"grr":0.936209,"grr_high":null,"grr_low":null,"nrr":1.073806,"nrr_high":null,"nrr_low":null,"quarter":4,"start":23673000.0},{"churn":803321.183867,"contraction":491907.157572,"expansion":3038053.225174,"grr":0.940224,"grr_high":null,"grr_low":null,"nrr":1.080433,"nrr_high":null,"nrr_low":null,"quarter":5,"start":21667947.0},{"churn":1001591.525904,"contraction":629402.866827,"expansion":3064803.062837,"grr":0.933319,"grr_high":null,"grr_low":null,"nrr":1.058619,"nrr_high":null,"nrr_low":null,"quarter":6,"start":24459613.0},{"churn":818355.159376,"contraction":512258.763469,"expansion":3638722.165125,"grr":0.943908,"grr_high":null,"grr_low":null,"nrr":1.097298,"nrr_high":null,"nrr_low":null,"quarter":7,"start":23722087.0},{"churn":938317.326671,"contraction":662621.136093,"expansion":4057844.07392,"grr":0.941922,"grr_high":null,"grr_low":null,"nrr":1.08913,"nrr_high":null,"nrr_low":null,"quarter":8,"start":27565363.0}],"Enterprise":[{"churn":387968.086099,"contraction":260786.885888,"expansion":2069349.101021,"grr":0.949903,"grr_high":null,"grr_low":null,"nrr":1.109698,"nrr_high":null,"nrr_low":null,"quarter":3,"start":12950000.0},{"churn":462228.424125,"contraction":414822.351496,"expansion":2471670.956418,"grr":0.947573,"grr_high":null,"grr_low":null,"nrr":1.095321,"nrr_high":null,"nrr_low":null,"quarter":4,"start":16729000.0},{"churn":272694.880357,"contraction":289584.546442,"expansion":2125939.811132,"grr":0.958567,"grr_high":null,"grr_low":null,"nrr":1.115222,"nrr_high":null,"nrr_low":null,"quarter":5,"start":13570792.0},{"churn":538403.154567,"contraction":458954.322455,"expansion":2272237.700105,"grr":0.943035,"grr_high":null,"grr_low":null,"nrr":1.072816,"nrr_high":null,"nrr_low":null,"quarter":6,"start":17508345.0},{"churn":250692.048422,"contraction":301445.339779,"expansion":2689650.708666,"grr":0.962993,"grr_high":null,"grr_low":null,"nrr":1.143268,"nrr_high":null,"nrr_low":null,"quarter":7,"start":14919726.0},{"churn":474768.867079,"contraction":494116.659601,"expansion":3155551.607298,"grr":0.951462,"grr_high":null,"grr_low":null,"nrr":1.109545,"nrr_high":null,"nrr_low":null,"quarter":8,"start":19961281.0}],"Mid-Market":[{"churn":313824.457835,"contraction":142580.182041,"expansion":773856.217373,"grr":0.931275,"grr_high":null,"grr_low":null,"nrr":1.047802,"nrr_high":null,"nrr_low":null,"quarter":3,"start":6641000.0},{"churn":262023.991396,"contraction":125831.007923,"expansion":613917.311313,"grr":0.924468,"grr_high":null,"grr_low":null,"nrr":1.044024,"nrr_high":null,"nrr_low":null,"quarter":4,"start":5135000.0},{"churn":344956.062061,"contraction":147952.049495,"expansion":742306.276737,"grr":0.920853,"grr_high":null,"grr_low":null,"nrr":1.040046,"nrr_high":null,"nrr_low":null,"quarter":5,"start":6227773.0},{"churn":286318.208734,"contraction":123235.27553,"expansion":639481.210194,"grr":0.922234,"grr_high":null,"grr_low":null,"nrr":1.043658,"nrr_high":null,"nrr_low":null,"quarter":6,"start":5266509.0},{"churn":355550.025998,"contraction":159255.581612,"expansion":773372.005209,"grr":0.924766,"grr_high":null,"grr_low":null,"nrr":1.037787,"nrr_high":null,"nrr_low":null,"quarter":7,"start":6842735.0},{"churn":238556.392964,"contraction":114598.098136,"expansion":712829.003132,"grr":0.936625,"grr_high":null,"grr_low":null,"nrr":1.064545,"nrr_high":null,"nrr_low":null,"quarter":8,"start":5572472.0}],"SMB":[{"churn":237333.797362,"contraction":62219.294793,"expansion":154054.078464,"grr":0.838036,"grr_high":null,"grr_low":null,"nrr":0.921331,"nrr_high":null,"nrr_low":null,"quarter":3,"start":1849500.0},{"churn":186586.2787,"contraction":58624.206571,"expansion":171726.161045,"grr":0.86445,"grr_high":null,"grr_low":null,"nrr":0.959378,"nrr_high":null,"nrr_low":null,"quarter":4,"start":1809000.0},{"churn":185670.24145,"contraction":54370.561635,"expansion":169807.137305,"grr":0.871593,"grr_high":null,"grr_low":null,"nrr":0.962429,"nrr_high":null,"nrr_low":null,"quarter":5,"start":1869382.0},{"churn":176870.162604,"contraction":47213.268842,"expansion":153084.152538,"grr":0.866994,"grr_high":null,"grr_low":null,"nrr":0.957858,"nrr_high":null,"nrr_low":null,"quarter":6,"start":1684759.0},{"churn":212113.084955,"contraction":51557.842078,"expansion":175699.45125,"grr":0.865448,"grr_high":null,"grr_low":null,"nrr":0.955108,"nrr_high":null,"nrr_low":null,"quarter":7,"start":1959626.0},{"churn":224992.066628,"contraction":53906.378356,"expansion":189463.46349,"grr":0.86272,"grr_high":null,"grr_low":null,"nrr":0.955978,"nrr_high":null,"nrr_low":null,"quarter":8,"start":2031610.0}]},"naive":{"All":[{"churn":672492.476577,"contraction":456751.526604,"expansion":2819131.048013,"grr":0.947331,"grr_high":null,"grr_low":null,"nrr":1.078818,"nrr_high":null,"nrr_low":null,"quarter":3,"start":21440500.0},{"churn":711541.276675,"contraction":671492.822639,"expansion":2861513.019953,"grr":0.941578,"grr_high":null,"grr_low":null,"nrr":1.062454,"nrr_high":null,"nrr_low":null,"quarter":4,"start":23673000.0},{"churn":699845.893427,"contraction":574597.497859,"expansion":2570843.043449,"grr":0.941183,"grr_high":null,"grr_low":null,"nrr":1.05983,"nrr_high":null,"nrr_low":null,"quarter":5,"start":21667947.0},{"churn":894648.572298,"contraction":490810.094353,"expansion":3205572.000402,"grr":0.943357,"grr_high":null,"grr_low":null,"nrr":1.074413,"nrr_high":null,"nrr_low":null,"quarter":6,"start":24459613.0},{"churn":1021512.614098,"contraction":573832.789402,"expansion":3365898.913304,"grr":0.932749,"grr_high":null,"grr_low":null,"nrr":1.074637,"nrr_high":null,"nrr_low":null,"quarter":7,"start":23722087.0},{"churn":1042562.775737,"contraction":613529.37004,"expansion":4197689.190561,"grr":0.939921,"grr_high":null,"grr_low":null,"nrr":1.092203,"nrr_high":null,"nrr_low":null,"quarter":8,"start":27565363.0}],"Enterprise":[{"churn":225367.164962,"contraction":271897.115132,"expansion":1862391.070024,"grr":0.961601,"grr_high":null,"grr_low":null,"nrr":1.105415,"nrr_high":null,"nrr_low":null,"quarter":3,"start":12950000},{"churn":259326.71981,"contraction":469801.265357,"expansion":2139225.147877,"grr":0.956415,"grr_high":null,"grr_low":null,"nrr":1.084291,"nrr_high":null,"nrr_low":null,"quarter":4,"start":16729000},{"churn":147937.762711,"contraction":348877.930366,"expansion":1714297.497903,"grr":0.963391,"grr_high":null,"grr_low":null,"nrr":1.089713,"nrr_high":null,"nrr_low":null,"quarter":5,"start":13570792},{"churn":399306.887868,"contraction":321448.229691,"expansion":2411375.828419,"grr":0.958834,"grr_high":null,"grr_low":null,"nrr":1.096561,"nrr_high":null,"nrr_low":null,"quarter":6,"start":17508345},{"churn":454608.610178,"contraction":363101.180084,"expansion":2400622.897585,"grr":0.945193,"grr_high":null,"grr_low":null,"nrr":1.106095,"nrr_high":null,"nrr_low":null,"quarter":7,"start":14919726},{"churn":541394.286454,"contraction":447320.084421,"expansion":3356603.271014,"grr":0.950468,"grr_high":null,"grr_low":null,"nrr":1.118624,"nrr_high":null,"nrr_low":null,"quarter":8,"start":19961281}],"Mid-Market":[{"churn":242865.504735,"contraction":124296.959601,"expansion":802903.322889,"grr":0.944713,"grr_high":null,"grr_low":null,"nrr":1.065614,"nrr_high":null,"nrr_low":null,"quarter":3,"start":6641000},{"churn":260051.00501,"contraction":135713.769542,"expansion":576162.993602,"grr":0.922928,"grr_high":null,"grr_low":null,"nrr":1.035131,"nrr_high":null,"nrr_low":null,"quarter":4,"start":5135000},{"churn":379514.781702,"contraction":165155.076095,"expansion":699629.25852,"grr":0.912542,"grr_high":null,"grr_low":null,"nrr":1.024882,"nrr_high":null,"nrr_low":null,"quarter":5,"start":6227773},{"churn":320514.123785,"contraction":123890.513907,"expansion":646640.619329,"grr":0.915617,"grr_high":null,"grr_low":null,"nrr":1.0384,"nrr_high":null,"nrr_low":null,"quarter":6,"start":5266509},{"churn":355424.756894,"contraction":163981.348793,"expansion":786019.590208,"grr":0.924094,"grr_high":null,"grr_low":null,"nrr":1.038963,"nrr_high":null,"nrr_low":null,"quarter":7,"start":6842735},{"churn":269076.225967,"contraction":124887.192942,"expansion":650071.881365,"grr":0.929302,"grr_high":null,"grr_low":null,"nrr":1.04596,"nrr_high":null,"nrr_low":null,"quarter":8,"start":5572472}],"SMB":[{"churn":204259.80688,"contraction":60557.451871,"expansion":153836.6551,"grr":0.856817,"grr_high":null,"grr_low":null,"nrr":0.939994,"nrr_high":null,"nrr_low":null,"quarter":3,"start":1849500},{"churn":192163.551854,"contraction":65977.787741,"expansion":146124.878474,"grr":0.857302,"grr_high":null,"grr_low":null,"nrr":0.938078,"nrr_high":null,"nrr_low":null,"quarter":4,"start":1809000},{"churn":172393.349014,"contraction":60564.491398,"expansion":156916.287026,"grr":0.875382,"grr_high":null,"grr_low":null,"nrr":0.959323,"nrr_high":null,"nrr_low":null,"quarter":5,"start":1869382},{"churn":174827.560645,"contraction":45471.350755,"expansion":147555.552654,"grr":0.86924,"grr_high":null,"grr_low":null,"nrr":0.956823,"nrr_high":null,"nrr_low":null,"quarter":6,"start":1684759},{"churn":211479.247026,"contraction":46750.260525,"expansion":179256.42551,"grr":0.868225,"grr_high":null,"grr_low":null,"nrr":0.9597,"nrr_high":null,"nrr_low":null,"quarter":7,"start":1959626},{"churn":232092.263317,"contraction":41322.092676,"expansion":191014.038183,"grr":0.86542,"grr_high":null,"grr_low":null,"nrr":0.959441,"nrr_high":null,"nrr_low":null,"quarter":8,"start":2031610}]},"scenario_p50":{"All":[{"churn":880092.788262,"contraction":437932.657936,"expansion":2964084.110546,"grr":0.938526,"grr_high":0.960661,"grr_low":0.903133,"nrr":1.076773,"nrr_high":1.117544,"nrr_low":1.03242,"quarter":3,"start":21440500.0},{"churn":881245.012523,"contraction":577424.051137,"expansion":3213807.117712,"grr":0.938383,"grr_high":0.960248,"grr_low":0.907155,"nrr":1.074141,"nrr_high":1.112803,"nrr_low":1.033741,"quarter":4,"start":23673000.0},{"churn":762617.365563,"contraction":462338.636984,"expansion":2994248.676656,"grr":0.943467,"grr_high":0.961879,"grr_low":0.914181,"nrr":1.081655,"nrr_high":1.11597,"nrr_low":1.042723,"quarter":5,"start":21667947.0},{"churn":966981.224957,"contraction":595174.043395,"expansion":3016035.972536,"grr":0.936133,"grr_high":0.959764,"grr_low":0.901629,"nrr":1.05944,"nrr_high":1.101068,"nrr_low":1.015687,"quarter":6,"start":24459613.0},{"churn":757407.464584,"contraction":473726.348352,"expansion":3623281.711062,"grr":0.948102,"grr_high":0.964959,"grr_low":0.918976,"nrr":1.100841,"nrr_high":1.137589,"nrr_low":1.056922,"quarter":7,"start":23722087.0},{"churn":891889.321769,"contraction":626199.509804,"expansion":4073192.654575,"grr":0.944928,"grr_high":0.964861,"grr_low":0.917097,"nrr":1.092693,"nrr_high":1.126714,"nrr_low":1.050442,"quarter":8,"start":27565363.0}],"Enterprise":[{"churn":331128.225708,"contraction":224165.527722,"expansion":2012986.890685,"grr":0.95712,"grr_high":0.989285,"grr_low":0.901329,"nrr":1.112563,"nrr_high":1.177512,"nrr_low":1.042241,"quarter":3,"start":12950000.0},{"churn":435122.518035,"contraction":387372.269574,"expansion":2434065.039787,"grr":0.950834,"grr_high":0.980573,"grr_low":0.909662,"nrr":1.096334,"nrr_high":1.147889,"nrr_low":1.040836,"quarter":4,"start":16729000.0},{"churn":231908.376528,"contraction":244151.324533,"expansion":2076197.42485,"grr":0.96492,"grr_high":0.988871,"grr_low":0.921101,"nrr":1.11791,"nrr_high":1.167938,"nrr_low":1.060359,"quarter":5,"start":13570792.0},{"churn":504757.722466,"contraction":422694.956693,"expansion":2227645.464218,"grr":0.947028,"grr_high":0.978061,"grr_low":0.900154,"nrr":1.074261,"nrr_high":1.12901,"nrr_low":1.015721,"quarter":6,"start":17508345.0},{"churn":201284.466255,"contraction":240094.524821,"expansion":2658043.168166,"grr":0.970416,"grr_high":0.991133,"grr_low":0.92461,"nrr":1.148573,"nrr_high":1.203529,"nrr_low":1.082807,"quarter":7,"start":14919726.0},{"churn":440699.410176,"contraction":449699.930202,"expansion":3146199.805318,"grr":0.955394,"grr_high":0.980298,"grr_low":0.917658,"nrr":1.113009,"nrr_high":1.158679,"nrr_low":1.058016,"quarter":8,"start":19961281.0}],"Mid-Market":[{"churn":308271.506976,"contraction":139473.741141,"expansion":779186.961305,"grr":0.932579,"grr_high":0.959628,"grr_low":0.900682,"nrr":1.049908,"nrr_high":1.085315,"nrr_low":1.008859,"quarter":3,"start":6641000.0},{"churn":253741.403448,"contraction":123358.62628,"expansion":607730.655438,"grr":0.926563,"grr_high":0.958087,"grr_low":0.886014,"nrr":1.044913,"nrr_high":1.087169,"nrr_low":0.995224,"quarter":4,"start":5135000.0},{"churn":336077.135817,"contraction":144906.564871,"expansion":739001.828175,"grr":0.922768,"grr_high":0.953008,"grr_low":0.885598,"nrr":1.04143,"nrr_high":1.08211,"nrr_low":0.995562,"quarter":5,"start":6227773.0},{"churn":282967.087545,"contraction":116743.093967,"expansion":638909.561936,"grr":0.924103,"grr_high":0.957509,"grr_low":0.881249,"nrr":1.045419,"nrr_high":1.089135,"nrr_low":0.994102,"quarter":6,"start":5266509.0},{"churn":342507.344724,"contraction":155938.360583,"expansion":763542.88731,"grr":0.927157,"grr_high":0.956675,"grr_low":0.891426,"nrr":1.038741,"nrr_high":1.079719,"nrr_low":0.995034,"quarter":7,"start":6842735.0},{"churn":223872.204738,"contraction":110650.609405,"expansion":717867.07862,"grr":0.939969,"grr_high":0.966592,"grr_low":0.904543,"nrr":1.068792,"nrr_high":1.106215,"nrr_low":1.022777,"quarter":8,"start":5572472.0}],"SMB":[{"churn":234668.677407,"contraction":62224.648006,"expansion":154229.0397,"grr":0.839474,"grr_high":0.875245,"grr_low":0.799539,"nrr":0.922863,"nrr_high":0.965315,"nrr_low":0.874239,"quarter":3,"start":1849500.0},{"churn":186666.929013,"contraction":57799.436172,"expansion":170699.423239,"grr":0.864861,"grr_high":0.897361,"grr_low":0.826774,"nrr":0.959222,"nrr_high":1.00055,"nrr_low":0.914488,"quarter":4,"start":1809000.0},{"churn":185398.066826,"contraction":53306.847956,"expansion":170179.61564,"grr":0.872308,"grr_high":0.905726,"grr_low":0.833073,"nrr":0.963343,"nrr_high":1.006421,"nrr_low":0.915693,"quarter":5,"start":1869382.0},{"churn":174885.901103,"contraction":46621.224586,"expansion":152809.499288,"grr":0.868523,"grr_high":0.903912,"grr_low":0.828261,"nrr":0.959224,"nrr_high":1.003269,"nrr_low":0.912604,"quarter":6,"start":1684759.0},{"churn":208800.368631,"contraction":51551.12773,"expansion":176232.934382,"grr":0.867142,"grr_high":0.901549,"grr_low":0.828188,"nrr":0.957074,"nrr_high":0.99827,"nrr_low":0.910509,"quarter":7,"start":1959626.0},{"churn":222054.85528,"contraction":53022.7243,"expansion":189740.104945,"grr":0.864601,"grr_high":0.898775,"grr_low":0.826675,"nrr":0.957995,"nrr_high":1.00159,"nrr_low":0.912521,"quarter":8,"start":2031610.0}]}},"labels":{"health_weighted":"Health-weighted","naive":"Recent quarters (naive)","scenario_p50":"Health simulation (P50)"},"methods":["naive","health_weighted","scenario_p50"],"quarter_labels":["2025-Q3","2025-Q4","2026-Q1","2026-Q2","2026-Q3","2026-Q4"],"quarters":[3,4,5,6,7,8],"renewals":2023,"seed":42,"segments":["All","SMB","Mid-Market","Enterprise"],"sweep":{"health_beats_naive_nrr":0.733333,"seeds":30,"summary":[{"grr_bias_pp":-0.016989,"grr_mae_pp":2.196662,"method":"naive","nrr_band_coverage":null,"nrr_bias_pp":-0.286052,"nrr_mae_pp":3.684656,"quarters":180,"segment":"All"},{"grr_bias_pp":0.101941,"grr_mae_pp":2.035712,"method":"health_weighted","nrr_band_coverage":null,"nrr_bias_pp":-0.105888,"nrr_mae_pp":3.228613,"quarters":180,"segment":"All"}]}}</script>
 <script>
 /* Renewal forecast sandbox: front end. Vanilla JS, inline SVG, no network. */
 (function () {
@@ -494,7 +553,7 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
   METHODS.forEach(function (m) { option($('method'), m, LABELS[m]); });
   option($('compare'), '', 'Nothing');
   METHODS.forEach(function (m) { option($('compare'), m, LABELS[m]); });
-  SEGMENTS.forEach(function (s) { option($('segment'), s, s === 'All' ? 'All segments' : s); });
+  SEGMENTS.forEach(function (s) { option($('segment'), s, s === 'All' ? 'All customer sizes' : s); });
   $('method').value = 'health_weighted';
   $('compare').value = 'naive';
 
@@ -608,7 +667,7 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
       cursor.setAttribute('x1', x(i)); cursor.setAttribute('x2', x(i));
       var parts = [];
       series.forEach(function (s) { parts.push(s.name + ' ' + pct(s.values[i])); });
-      if (band) parts.push('band ' + pct(band[i][metric + '_low']) + '–' + pct(band[i][metric + '_high']));
+      if (band) parts.push('range ' + pct(band[i][metric + '_low']) + ' to ' + pct(band[i][metric + '_high']));
       $(metric + '-readout').textContent = QLABEL[i] + ': ' + parts.join('  ·  ');
     }
     QUARTERS.forEach(function (_, i) {
@@ -640,14 +699,14 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
     if (band) {
       var li = document.createElement('li');
       li.innerHTML = '<span class="swatch band" aria-hidden="true"></span>';
-      li.appendChild(document.createTextNode('P10 commit to P90 best case'));
+      li.appendChild(document.createTextNode('Likely range, P10 (pessimistic) to P90 (optimistic)'));
       legend.appendChild(li);
     }
 
     /* table view */
     var head = '<tr><th scope="col">Quarter</th>' + series.map(function (s) {
       return '<th scope="col">' + s.name + '</th>'; }).join('') +
-      (band ? '<th scope="col">P10</th><th scope="col">P90</th>' : '') + '</tr>';
+      (band ? '<th scope="col">Pessimistic <small>(P10)</small></th><th scope="col">Optimistic <small>(P90)</small></th>' : '') + '</tr>';
     var body = QUARTERS.map(function (q, i) {
       return '<tr><th scope="row">' + QLABEL[i] + '</th>' + series.map(function (s) {
         return '<td>' + pct(s.values[i]) + '</td>'; }).join('') +
@@ -664,6 +723,11 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
   }
 
   /* ---- error table and tiles ---- */
+  var ERROR_HEADS =
+    '<th scope="col" title="Mean absolute error on GRR, in percentage points">GRR average miss <small>(MAE)</small></th>' +
+    '<th scope="col" title="Forecast minus actual GRR: positive means too optimistic">GRR runs high or low <small>(bias)</small></th>' +
+    '<th scope="col" title="Mean absolute error on NRR, in percentage points">NRR average miss <small>(MAE)</small></th>' +
+    '<th scope="col" title="Forecast minus actual NRR: positive means too optimistic">NRR runs high or low <small>(bias)</small></th>';
   function errors(method, seg) {
     var g = 0, gb = 0, n = 0, nb = 0, inside = 0, banded = 0;
     QUARTERS.forEach(function (_, i) {
@@ -688,26 +752,27 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
       return rows.reduce(function (a, b) { return Math.abs(b.e[key]) < Math.abs(a.e[key]) ? b : a; }).m;
     };
     var bg = best('grrMae'), bn = best('nrrMae');
-    var html = '<table><caption>Walk-forward, ' + QLABEL[0] + ' to ' + QLABEL[QLABEL.length - 1] +
-      ', ' + (seg === 'All' ? 'all segments' : seg) + '. Bias is forecast minus actual: positive means too optimistic. ' +
-      'Lowest error in each column is marked.</caption><thead><tr><th scope="col">Method</th>' +
-      '<th scope="col">GRR MAE</th><th scope="col">GRR bias</th><th scope="col">NRR MAE</th>' +
-      '<th scope="col">NRR bias</th><th scope="col">Band coverage</th></tr></thead><tbody>';
+    var html = '<table><caption>' + QLABEL[0] + ' to ' + QLABEL[QLABEL.length - 1] + ', ' +
+      (seg === 'All' ? 'all customer sizes' : seg) + ', each quarter forecast from earlier quarters only (walk-forward). ' +
+      'Misses are in percentage points (pp). Positive bias means the forecast ran too high. ' +
+      'The smallest miss in each column is marked.</caption><thead><tr><th scope="col">Method</th>' +
+      ERROR_HEADS + '<th scope="col" title="Share of quarters where actual NRR landed between P10 and P90">' +
+      'Actual inside range <small>(band coverage)</small></th></tr></thead><tbody>';
     rows.forEach(function (r) {
       html += '<tr><th scope="row">' + LABELS[r.m] + '</th>' +
         '<td' + (r.m === bg ? ' class="best"' : '') + '>' + r.e.grrMae.toFixed(2) + ' pp' + (r.m === bg ? ' (lowest)' : '') + '</td>' +
         '<td>' + pp(r.e.grrBias) + '</td>' +
         '<td' + (r.m === bn ? ' class="best"' : '') + '>' + r.e.nrrMae.toFixed(2) + ' pp' + (r.m === bn ? ' (lowest)' : '') + '</td>' +
         '<td>' + pp(r.e.nrrBias) + '</td>' +
-        '<td>' + (r.e.coverage === null ? '–' : pct(r.e.coverage, 0)) + '</td></tr>';
+        '<td>' + (r.e.coverage === null ? 'n/a' : pct(r.e.coverage, 0)) + '</td></tr>';
     });
     $('error-table').innerHTML = html + '</tbody></table>';
 
     var e = errors(method, seg);
     var tiles = [
-      ['NRR error', e.nrrMae.toFixed(1) + ' pp', 'Mean absolute error of ' + LABELS[method] + ' on NRR.'],
-      ['NRR bias', pp(e.nrrBias), e.nrrBias < 0 ? 'Too pessimistic on average.' : 'Too optimistic on average.'],
-      ['GRR error', e.grrMae.toFixed(1) + ' pp', 'Mean absolute error on GRR.']
+      ['Average miss on NRR', e.nrrMae.toFixed(1) + ' pp', 'How far ' + LABELS[method] + ' missed actual NRR, on average (MAE).'],
+      ['NRR runs high or low', pp(e.nrrBias), e.nrrBias < 0 ? 'Ran low on average: too pessimistic (bias).' : 'Ran high on average: too optimistic (bias).'],
+      ['Average miss on GRR', e.grrMae.toFixed(1) + ' pp', 'How far the same method missed actual GRR, on average (MAE).']
     ];
     $('tiles').innerHTML = tiles.map(function (t) {
       return '<div class="frame"><p class="kicker">' + t[0] + '</p><p class="metric">' + t[1] +
@@ -718,12 +783,14 @@ details > summary { cursor: pointer; color: var(--accent); min-height: 44px; dis
   function drawSweep() {
     var s = DATA.sweep;
     if (!s) { $('robust-text').textContent = 'Seed sweep was skipped for this run.'; return; }
-    $('robust-text').textContent = 'The same backtest on ' + s.seeds + ' other synthetic books (seeds 1–' + s.seeds +
-      ', all segments). Health-weighted has the lower NRR error in ' + pct(s.health_beats_naive_nrr, 0) +
-      ' of them. One book is an anecdote; this checks the method, not the draw.';
-    var html = '<table><thead><tr><th scope="col">Method</th><th scope="col">Seed-quarters</th>' +
-      '<th scope="col">GRR MAE</th><th scope="col">GRR bias</th><th scope="col">NRR MAE</th>' +
-      '<th scope="col">NRR bias</th></tr></thead><tbody>';
+    $('sweep-count').textContent = String(s.seeds) + ' other';
+    $('robust-text').textContent = 'The same test, rerun on ' + s.seeds + ' other made-up books (seeds 1 to ' + s.seeds +
+      ', all customer sizes). ' + LABELS.health_weighted + ' has the smaller NRR miss in ' + pct(s.health_beats_naive_nrr, 0) +
+      ' of them. One book could be luck; this checks the method, not the draw. The simulation is left out here because ' +
+      'its middle result tracks the health-weighted forecast.';
+    var html = '<table><thead><tr><th scope="col">Method</th>' +
+      '<th scope="col" title="Seeds times forecast quarters">Quarters tested <small>(seed-quarters)</small></th>' +
+      ERROR_HEADS + '</tr></thead><tbody>';
     s.summary.forEach(function (r) {
       html += '<tr><th scope="row">' + LABELS[r.method] + '</th><td>' + r.quarters + '</td><td>' +
         r.grr_mae_pp.toFixed(2) + ' pp</td><td>' + pp(r.grr_bias_pp) + '</td><td>' +

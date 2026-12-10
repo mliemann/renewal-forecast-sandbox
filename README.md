@@ -5,9 +5,29 @@
 **Live demo:** <https://mliemann.github.io/renewal-forecast-sandbox/> ·
 **Repository:** <https://github.com/mliemann/renewal-forecast-sandbox>
 
-Forecast gross and net revenue retention (GRR, NRR) from upcoming renewals, then
-hold every forecast to account against what actually happened. Runs end to end on
-a synthetic book of accounts, so anyone can reproduce every number here.
+Where will retention land this quarter? This project forecasts it three ways,
+then scores every forecast against what actually renewed, misses included.
+
+**What you're looking at.** A made-up book of 1,000 software customers (plus new
+ones won along the way) renewing over eight quarters. Three methods forecast how
+much renewal revenue is kept, using only earlier quarters, and each forecast is
+compared with the real result.
+
+**Why it matters.** Retention forecasts set targets, hiring and what leaders
+promise. A forecast nobody checks can run too high or too low for quarters before
+anyone notices.
+
+**What it solves.** It shows which forecast to trust, how far off it usually is,
+and whether it tends to run high or low.
+
+**Key result.** Forecasting from each account's health score missed the money
+kept from renewals (GRR) by 0.90 percentage points on average, against 1.33 for
+simply repeating recent quarters. On NRR (upsells included) the two were about
+level on this book (2.91 against 2.88). Rerun on 30 other made-up books, the
+health-based forecast had the smaller NRR miss in 73% of them.
+
+All data is synthetic, generated from a fixed seed. Shows the method, not real
+company or customer figures.
 
 ![The sandbox front end: forecast vs actual GRR and NRR per quarter](docs/page-screenshot.png)
 
@@ -51,6 +71,9 @@ direction.
    one lucky or unlucky seed cannot tell the story.
 
 ## Results (seed 42, synthetic)
+
+What the numbers below say: how much money was kept each quarter, and how far each
+forecast missed it. MAE is the average miss; bias is whether it ran high (+) or low (-).
 
 Actual retention of the whole book, per quarter:
 
@@ -118,6 +141,8 @@ Rebuild the committed demo with
 `python -m sandbox run --seed 42 --out out --docs docs`.
 
 ## What it shows about the method
+
+In short: anyone can rebuild every number, and no forecast gets to see the answer.
 
 - **Reproducible.** One seed builds the whole book. No data file is committed;
   regenerate it and get the same bytes every time (LF line endings and fixed
@@ -198,6 +223,8 @@ Where jobs run is set by the repository variable `CI_RUNNERS`
 | `hosted` (public repos) | GitHub-hosted `macos-latest` | GitHub-hosted |
 
 ## Privacy guard
+
+A check that stops personal details from ever being committed.
 
 `tools/privacy_scan.py` (standard library only) scans staged files, tracked files
 or the full git history for email addresses, IP addresses, home-folder paths,

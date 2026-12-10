@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Renewal forecast sandbox</title>
-<meta name="description" content="Forecast GRR and NRR from renewals on synthetic data, and hold every forecast to account against the actual.">
+<meta name="description" content="Forecast GRR and NRR three ways, then score every forecast against what actually renewed, misses included. Synthetic data.">
 <script>
 /* Theme: follow the system; a saved toggle choice overrides it. */
 (function () {
@@ -15,6 +15,17 @@
 </script>
 <style>
 /*__THEME_CSS__*/
+/* Plain-language intro, glossary and in-place term hints. */
+.plain-intro { margin-top: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.plain-intro h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+.plain-intro p { margin: 0; }
+.glossary { margin-top: 1.25rem; }
+.glossary dl { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: 0.4rem 1.25rem; margin: 0; }
+.glossary dt { font-weight: 700; }
+.glossary dd { margin: 0; color: var(--text-secondary); }
+@media (max-width: 40rem) { .glossary dl { grid-template-columns: 1fr; } .glossary dd { margin-bottom: 0.5rem; } }
+.section-intro { color: var(--text-secondary); max-width: 44rem; margin: -0.5rem 0 1.25rem; }
+main small { font-size: 0.8em; font-weight: 400; color: var(--text-secondary); letter-spacing: 0; text-transform: none; }
 </style>
 </head>
 <body>
@@ -33,16 +44,56 @@
 
 <main id="main">
   <section aria-labelledby="intro-title" style="margin-top:2rem">
-    <p class="kicker">Governed forecasting, synthetic data</p>
-    <h1 id="intro-title">Forecast vs actual, every quarter</h1>
-    <p class="lead">Three ways to forecast gross and net revenue retention from the renewals coming up,
-      each scored walk-forward against what actually happened. Every account and dollar here is synthetic
-      (seed <span data-fill="seed"></span>, <span data-fill="accounts"></span> fictional accounts,
-      <span data-fill="renewals"></span> renewals).</p>
+    <p class="kicker">Renewal forecasting, made-up data</p>
+    <h1 id="intro-title">Where will retention land this quarter?</h1>
+    <p class="lead">Three ways to forecast how much renewal revenue a software company keeps, each one checked
+      against what actually renewed, misses included. Every account and dollar here is made up (synthetic):
+      seed <span data-fill="seed"></span>, <span data-fill="accounts"></span> fictional accounts,
+      <span data-fill="renewals"></span> renewals. Shows the method, not real company or customer figures.</p>
+    <div class="grid plain-intro">
+      <div class="frame">
+        <h2>What you're looking at</h2>
+        <p>A made-up book of customer accounts renewing over eight quarters. For each quarter, three methods
+           forecast how much revenue is kept, using only earlier quarters. Then the page shows how far off
+           each forecast was.</p>
+      </div>
+      <div class="frame">
+        <h2>Why it matters</h2>
+        <p>Retention forecasts set targets, hiring and what leaders promise. A forecast that is never checked
+           against the result can run too high or too low for quarters before anyone notices.</p>
+      </div>
+      <div class="frame">
+        <h2>What it solves</h2>
+        <p>It shows which forecast to trust, how far off it usually is, and whether it tends to run high or low.
+           The same test is rerun on <span id="sweep-count">other</span> made-up books, so one lucky result
+           cannot decide the answer.</p>
+      </div>
+    </div>
+    <div class="frame glossary">
+      <p class="kicker">What the numbers mean</p>
+      <dl>
+        <dt>GRR <small>(gross revenue retention)</small></dt>
+        <dd>Share of the money up for renewal that was kept, counting losses only. It tops out at 100%.</dd>
+        <dt>NRR <small>(net revenue retention)</small></dt>
+        <dd>The same, but upsells count too, so it can go above 100%.</dd>
+        <dt>P10 / P50 / P90</dt>
+        <dd>Pessimistic, likely and optimistic outcomes from the simulation. The shaded range runs from P10 to P90.</dd>
+        <dt>Average miss <small>(MAE, mean absolute error)</small></dt>
+        <dd>How far a forecast was from the actual, on average, ignoring direction.</dd>
+        <dt>Runs high or low <small>(bias)</small></dt>
+        <dd>Forecast minus actual, averaged. Positive means too optimistic, negative means too pessimistic.</dd>
+        <dt>pp <small>(percentage points)</small></dt>
+        <dd>The gap between two percentages: 94% against 92% is a 2 pp miss.</dd>
+        <dt>Actual inside range <small>(band coverage)</small></dt>
+        <dd>Share of quarters where the real NRR landed between P10 and P90.</dd>
+      </dl>
+    </div>
   </section>
 
   <section aria-labelledby="controls-title">
     <div class="section-title"><span class="numeral" aria-hidden="true">I</span><h2 id="controls-title">Choose a view</h2></div>
+    <p class="section-intro">Pick a forecast method, a second one to compare it with, and a customer size. The two
+       sliders ask &ldquo;what if&rdquo;: make losses bigger or upsells smaller, and every chart and table below moves.</p>
     <form class="frame controls" id="controls" onsubmit="return false">
       <div class="control">
         <label for="method">Forecast method</label>
@@ -53,17 +104,17 @@
         <select id="compare"></select>
       </div>
       <div class="control">
-        <label for="segment">Segment</label>
+        <label for="segment">Customer size <small>(segment)</small></label>
         <select id="segment"></select>
       </div>
       <div class="control">
-        <label for="stress">Churn stress</label>
-        <input id="stress" type="range" min="0" max="50" step="5" value="0" aria-describedby="stress-out">
+        <label for="stress">Extra losses <small>(churn stress)</small></label>
+        <input id="stress" title="Raise forecast losses from customers who leave or cut back" type="range" min="0" max="50" step="5" value="0" aria-describedby="stress-out">
         <output id="stress-out" for="stress">+0%</output>
       </div>
       <div class="control">
-        <label for="haircut">Expansion haircut</label>
-        <input id="haircut" type="range" min="0" max="50" step="5" value="0" aria-describedby="haircut-out">
+        <label for="haircut">Smaller upsells <small>(expansion haircut)</small></label>
+        <input id="haircut" title="Shrink forecast upsells from customers who grow" type="range" min="0" max="50" step="5" value="0" aria-describedby="haircut-out">
         <output id="haircut-out" for="haircut">-0%</output>
       </div>
       <button class="button" type="button" id="reset">Reset</button>
@@ -71,28 +122,32 @@
   </section>
 
   <section aria-labelledby="charts-title">
-    <div class="section-title"><span class="numeral" aria-hidden="true">II</span><h2 id="charts-title">Forecast vs actual</h2></div>
+    <div class="section-title"><span class="numeral" aria-hidden="true">II</span><h2 id="charts-title">Forecast against what actually renewed</h2></div>
+    <p class="section-intro">The squares are what actually renewed each quarter. The lines are what each method
+       forecast beforehand. Pick the health simulation to see a shaded range, from pessimistic (P10) to optimistic (P90).</p>
     <div class="grid">
       <figure class="frame chart" style="margin:0">
-        <h3 id="grr-title">Gross revenue retention</h3>
+        <h3 id="grr-title">Money kept, losses only <small>(GRR, gross revenue retention)</small></h3>
         <div id="grr-chart"></div>
         <ul class="legend" id="grr-legend"></ul>
         <p class="readout" id="grr-readout" aria-live="polite"></p>
         <details><summary>Show the numbers</summary><div class="table-wrap" id="grr-table"></div></details>
       </figure>
       <figure class="frame chart" style="margin:0">
-        <h3 id="nrr-title">Net revenue retention</h3>
+        <h3 id="nrr-title">Money kept, upsells included <small>(NRR, net revenue retention)</small></h3>
         <div id="nrr-chart"></div>
         <ul class="legend" id="nrr-legend"></ul>
         <p class="readout" id="nrr-readout" aria-live="polite"></p>
         <details><summary>Show the numbers</summary><div class="table-wrap" id="nrr-table"></div></details>
       </figure>
     </div>
-    <p class="lead" style="font-size:1rem;margin-top:1rem">Charts are keyboard-usable: focus one and use the arrow keys to step through quarters.</p>
+    <p class="lead" style="font-size:1rem;margin-top:1rem">Hover a chart to read each quarter. With a keyboard, focus a chart and use the arrow keys.</p>
   </section>
 
   <section aria-labelledby="error-title">
-    <div class="section-title"><span class="numeral" aria-hidden="true">III</span><h2 id="error-title">Backtest error</h2></div>
+    <div class="section-title"><span class="numeral" aria-hidden="true">III</span><h2 id="error-title">How far off each forecast was <small>(backtest error)</small></h2></div>
+    <p class="section-intro">Each quarter was forecast using only earlier quarters, then compared with what actually
+       renewed. Smaller misses are better. A bias near zero means the method does not lean high or low.</p>
     <div class="grid tiles" id="tiles"></div>
     <div class="frame" style="margin-top:1.25rem">
       <div class="table-wrap" id="error-table"></div>
@@ -100,7 +155,7 @@
   </section>
 
   <section aria-labelledby="robust-title">
-    <div class="section-title"><span class="numeral" aria-hidden="true">IV</span><h2 id="robust-title">Not one lucky seed</h2></div>
+    <div class="section-title"><span class="numeral" aria-hidden="true">IV</span><h2 id="robust-title">Not one lucky draw</h2></div>
     <div class="frame">
       <p id="robust-text"></p>
       <div class="table-wrap" id="sweep-table"></div>
@@ -108,27 +163,31 @@
   </section>
 
   <section aria-labelledby="method-title">
-    <div class="section-title"><span class="numeral" aria-hidden="true">V</span><h2 id="method-title">Method</h2></div>
+    <div class="section-title"><span class="numeral" aria-hidden="true">V</span><h2 id="method-title">How it works <small>(method)</small></h2></div>
     <div class="grid">
       <div class="frame">
         <p class="kicker">Definitions</p>
-        <p><strong>GRR</strong> = (start &minus; churn &minus; contraction) / start, capped at 100%.<br>
+        <p>Both rates are measured in dollars, over the yearly revenue (ARR) up for renewal in the quarter.<br>
+           <strong>GRR</strong> = (start &minus; churn &minus; contraction) / start, capped at 100%.<br>
            <strong>NRR</strong> = (start &minus; churn &minus; contraction + expansion) / start.<br>
-           Dollar-weighted over the ARR up for renewal in the quarter.</p>
+           Churn is a customer leaving, contraction is a customer paying less, expansion is an upsell.</p>
       </div>
       <div class="frame">
-        <p class="kicker">Walk-forward, no lookahead</p>
-        <p>Each quarter is forecast from earlier quarters only. The upcoming renewals reach a forecast as a
-           record type with no outcome fields, and a test rewrites every future outcome to prove the forecast does not move.</p>
+        <p class="kicker">No peeking <small>(walk-forward)</small></p>
+        <p>Each quarter is forecast from earlier quarters only. The upcoming renewals reach a forecast with no
+           outcome fields at all, and a test rewrites every future outcome to prove the forecast does not move.</p>
       </div>
       <div class="frame">
         <p class="kicker">Three methods</p>
-        <p><strong>Naive</strong>: trailing four-quarter rates per segment.
-           <strong>Health-weighted</strong>: per-account outcome odds by segment and health band, calibrated on the past.
-           <strong>Scenario</strong>: Monte Carlo on those odds; P10 commit to P90 best case.</p>
+        <p><strong>Recent quarters <small>(naive)</small></strong>: each customer size's loss and upsell
+           rates over up to the last four quarters, applied to the money now up for renewal.<br>
+           <strong>Health-weighted</strong>: each account gets odds of leaving,
+           cutting back or growing from its customer size and health score band, learned from past quarters.<br>
+           <strong>Health simulation <small>(scenario, Monte Carlo)</small></strong>: plays out those odds
+           2,000 times. P50 is the middle result; P10 to P90 is the pessimistic to optimistic range.</p>
       </div>
       <div class="frame">
-        <p class="kicker">Synthetic only</p>
+        <p class="kicker">Made-up data only</p>
         <p>A fixed seed generates every account, signal and outcome. No data file is committed; rerun
            <code>python -m sandbox run --seed 42</code> to rebuild this page.</p>
       </div>
